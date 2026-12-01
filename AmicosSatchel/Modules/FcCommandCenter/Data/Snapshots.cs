@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AmicosSatchel.Modules.FcCommandCenter.Data;
 
@@ -54,6 +55,15 @@ public sealed class Vessel {
 
     /// <summary>When the current voyage ends; null when the vessel is docked.</summary>
     public DateTime? ReturnUtc { get; set; }
+
+    /// <summary>
+    /// Parts fitted, as rows in the SubmarinePart or AirshipExplorationPart sheet:
+    /// hull, stern (rigging), bow (forecastle), bridge (aftcastle). Empty in boards saved before parts were read.
+    /// </summary>
+    public List<int> PartIds { get; set; } = [];
+
+    /// <summary>When it was registered; null when unknown.</summary>
+    public DateTime? RegisteredUtc { get; set; }
 }
 
 public sealed class VoyageSnapshot {
@@ -76,9 +86,66 @@ public sealed class Member {
 
     /// <summary>Last time the member list showed them online; null if never seen online.</summary>
     public DateTime? LastOnlineUtc { get; set; }
+
+    /// <summary>Their FC rank's name, such as "Recruit"; empty when it couldn't be read.</summary>
+    public string Rank { get; set; } = "";
+
+    /// <summary>When the command center first saw them at this rank.</summary>
+    public DateTime? RankSinceUtc { get; set; }
 }
 
 public sealed class RosterSnapshot {
     public DateTime CapturedUtc { get; set; }
     public List<Member> Members { get; set; } = [];
+
+    /// <summary>The FC's rank names, highest first, as last read from the game.</summary>
+    public List<string> RankNames { get; set; } = [];
+}
+
+/// <summary>
+/// What the workshop guide knows about the FC's progress, from what the game showed.
+/// Every field only moves forward, so merging two copies keeps the furthest along.
+/// </summary>
+public sealed class WorkshopStatus {
+    /// <summary>The FC's rank (1 to 30); 0 when not read yet.</summary>
+    public int FcRank { get; set; }
+
+    /// <summary>When the game first showed that the FC owns an estate.</summary>
+    public DateTime? EstateSeenUtc { get; set; }
+
+    /// <summary>When someone using the command center was first inside the FC's workshop.</summary>
+    public DateTime? WorkshopSeenUtc { get; set; }
+
+    /// <summary>Submersible sectors the FC has found, as rows in the SubmarineExploration sheet.</summary>
+    public List<int> UnlockedSectors { get; set; } = [];
+
+    /// <summary>Submersible sectors the FC has surveyed at least once.</summary>
+    public List<int> ExploredSectors { get; set; } = [];
+
+    public DateTime? SectorsReadUtc { get; set; }
+
+    /// <summary>Copies anything further along from <paramref name="other"/>. True if anything changed.</summary>
+    public bool Absorb(WorkshopStatus other) {
+        var changed = false;
+        if (other.FcRank > FcRank) {
+            FcRank = other.FcRank;
+            changed = true;
+        }
+        changed |= Earliest(EstateSeenUtc, other.EstateSeenUtc, v => EstateSeenUtc = v);
+        changed |= Earliest(WorkshopSeenUtc, other.WorkshopSeenUtc, v => WorkshopSeenUtc = v);
+
+        if (other.SectorsReadUtc > (SectorsReadUtc ?? DateTime.MinValue)) {
+            UnlockedSectors = [.. UnlockedSectors.Union(other.UnlockedSectors).Order()];
+            ExploredSectors = [.. ExploredSectors.Union(other.ExploredSectors).Order()];
+            SectorsReadUtc = other.SectorsReadUtc;
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static bool Earliest(DateTime? mine, DateTime? theirs, Action<DateTime?> set) {
+        if (theirs is null || (mine is not null && mine <= theirs)) return false;
+        set(theirs);
+        return true;
+    }
 }

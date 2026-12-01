@@ -19,11 +19,16 @@ public sealed class Watcher : IDisposable {
     /// <summary>Voyages that came back longer ago than this aren't announced.</summary>
     private static readonly TimeSpan VoyageAlertWindow = TimeSpan.FromDays(2);
 
+    /// <summary>How long after an event starts its party is noted as there.</summary>
+    private static readonly TimeSpan AttendanceWindow = TimeSpan.FromMinutes(15);
+
     private readonly BoardStore store;
     private readonly Catalog catalog;
     private readonly FcCommandCenterSettings settings;
     private DateTime nextCheck;
+    private DateTime nextSlowCheck;
     private bool greeted;
+    private bool rankMismatchLogged;
 
     public Watcher(BoardStore store, Catalog catalog, FcCommandCenterSettings settings) {
         this.store = store;
@@ -119,6 +124,13 @@ public sealed class Watcher : IDisposable {
 
         if (Fc is { } current && GameReader.ReadRoster(current.Id) is { } members) UpdateRoster(board, members, current, now);
 
+        // Workshop progress and attendance change slowly, so they're checked less often.
+        if (now >= nextSlowCheck) {
+            nextSlowCheck = now + TimeSpan.FromSeconds(20);
+            UpdateWorkshopStatus(board, now);
+            if (settings.AutoAttendance) RecordAttendance(board, now);
+        }
+
         // Wait for the FC to load, so the summary comes from the right board.
         if (!greeted && Fc is not null) Greet(board, now);
         if (settings.ReminderMinutes > 0) RemindEvents(board, now);
@@ -135,7 +147,95 @@ public sealed class Watcher : IDisposable {
         store.MarkChanged();
     }
 
-    private void UpdateRoster(FcBoard board, List<(Member Member, bool Online)> seen, FcInfo fc, DateTime now) {
+    /// <summary>Notes how far the FC has got towards a working workshop, for the Workshop tab's guide.</summary>
+    private void UpdateWorkshopStatus(FcBoard board, DateTime now) {
+        var status = board.Workshop;
+        var changed = false;
+
+        if (Fc is { Rank: > 0 } fc && fc.Rank != status.FcRank) {
+            status.FcRank = fc.Rank;
+            changed = true;
+        }
+        if (status.EstateSeenUtc is null && Fc is not null && GameReader.FcOwnsEstate()) {
+            status.EstateSeenUtc = now;
+            changed = true;
+        }
+        if (GameReader.InWorkshop()) {
+            if (status.WorkshopSeenUtc is null) {
+                status.WorkshopSeenUtc = now;
+                status.EstateSeenUtc ??= now;
+                changed = true;
+            }
+
+            var sectors = catalog.Sectors(VesselKind.Submersible).Select(s => s.Id);
+            if (GameReader.ReadSectors(sectors) is var (unlocked, explored) &&
+                (!unlocked.SequenceEqual(status.UnlockedSectors) || !explored.SequenceEqual(status.ExploredSectors))) {
+                status.UnlockedSectors = unlocked;
+                status.ExploredSectors = explored;
+                status.SectorsReadUtc = now;
+                changed = true;
+            }
+        }
+
+        if (changed) store.MarkChanged();
+    }
+
+    /// <summary>
+    /// Shortly after an event starts, notes everyone in your party as there. Marks an officer has
+    /// already set are left alone. Only FC members count when the roster is known.
+    /// </summary>
+    private void RecordAttendance(FcBoard board, DateTime now) {
+        var party = GameReader.PartyNames();
+        if (party.Count < 2) return;
+
+        var members = board.Roster?.Members.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (members is { Count: > 0 }) party = party.Where(members.Contains).ToList();
+        if (party.Count == 0) return;
+
+        var changed = false;
+        foreach (var e in board.Events.Where(e => !e.Deleted)) {
+            foreach (var start in Schedule.Starts(e, now - AttendanceWindow, now)) {
+                if (start > now || now - start > AttendanceWindow) continue;
+                foreach (var name in party) {
+                    var id = EventAttendance.IdFor(e.Id, start, name);
+                    if (board.Attendance.Any(a => a.Id == id)) continue;
+                    var mark = new EventAttendance { Id = id, EventId = e.Id, OccurrenceUtc = start, Member = name, FromParty = true };
+                    mark.Touch(PlayerName);
+                    board.Attendance.Add(mark);
+                    changed = true;
+                }
+            }
+        }
+
+        if (changed) store.MarkChanged();
+    }
+
+    /// <summary>
+    /// Rank names by number, when the member list's rank numbers can be trusted: each one must be a
+    /// rank the FC has, and with the whole list loaded, the count at each rank must match the game's.
+    /// </summary>
+    private Dictionary<int, string>? TrustedRanks(List<(Member Member, bool Online, int RankNumber)> seen, FcInfo fc) {
+        var ranks = GameReader.ReadRanks();
+        if (ranks.Count == 0) return null;
+
+        var names = ranks.GroupBy(r => r.Number).ToDictionary(g => g.Key, g => g.First().Name);
+        var trusted = seen.All(s => names.ContainsKey(s.RankNumber));
+
+        if (trusted && seen.Count >= fc.TotalMembers && ranks.Any(r => r.MemberCount > 0)) {
+            var counts = seen.GroupBy(s => s.RankNumber).ToDictionary(g => g.Key, g => g.Count());
+            trusted = ranks.All(r => counts.GetValueOrDefault(r.Number) == r.MemberCount);
+        }
+
+        if (!trusted && !rankMismatchLogged) {
+            rankMismatchLogged = true;
+            Services.Log.Info($"{Tag} Member ranks didn't match the FC's rank list, so they weren't recorded. " +
+                              $"Ranks: {string.Join(", ", ranks.Select(r => $"{r.Number}={r.Name}x{r.MemberCount}"))}; " +
+                              $"seen: {string.Join(", ", seen.GroupBy(s => s.RankNumber).Select(g => $"{g.Key}x{g.Count()}"))}.");
+        }
+        return trusted ? names : null;
+    }
+
+    private void UpdateRoster(FcBoard board, List<(Member Member, bool Online, int RankNumber)> seen, FcInfo fc, DateTime now) {
         var roster = board.Roster ??= new RosterSnapshot();
         var known = roster.Members.ToDictionary(m => (m.Name, m.World));
         var changed = false;
@@ -143,9 +243,25 @@ public sealed class Watcher : IDisposable {
         // Online states are only fresh while the Free Company window is open.
         var onlineFresh = GameReader.FreeCompanyWindowOpen();
 
-        foreach (var (member, online) in seen) {
+        var ranks = TrustedRanks(seen, fc);
+        if (ranks is not null) {
+            var rankNames = ranks.OrderBy(r => r.Key).Select(r => r.Value).ToList();
+            if (!rankNames.SequenceEqual(roster.RankNames)) {
+                roster.RankNames = rankNames;
+                changed = true;
+            }
+        }
+
+        foreach (var (member, online, rankNumber) in seen) {
             var isOnline = onlineFresh && online;
+            var rank = ranks?.GetValueOrDefault(rankNumber) ?? "";
+
             if (known.TryGetValue((member.Name, member.World), out var old)) {
+                if (rank.Length > 0 && old.Rank != rank) {
+                    old.Rank = rank;
+                    old.RankSinceUtc = now;
+                    changed = true;
+                }
                 if (old.Job != member.Job && member.Job.Length > 0) {
                     old.Job = member.Job;
                     changed = true;
@@ -165,6 +281,10 @@ public sealed class Watcher : IDisposable {
                 }
             } else {
                 if (isOnline) member.LastOnlineUtc = now;
+                if (rank.Length > 0) {
+                    member.Rank = rank;
+                    member.RankSinceUtc = now;
+                }
                 roster.Members.Add(member);
                 changed = true;
             }
@@ -197,6 +317,9 @@ public sealed class Watcher : IDisposable {
         if (unread > 0) parts.Add(unread == 1 ? "1 new announcement" : $"{unread} new announcements");
         if (mine > 0) parts.Add(mine == 1 ? "1 task assigned to you" : $"{mine} tasks assigned to you");
         if (overdue > 0) parts.Add(overdue == 1 ? "1 overdue task" : $"{overdue} overdue tasks");
+        if (settings.OfficerTools && Promotions.Due(board, now).Count is > 0 and var due) {
+            parts.Add(due == 1 ? "1 member due for promotion" : $"{due} members due for promotion");
+        }
         if (parts.Count == 0) return;
 
         var list = parts.Count == 1 ? parts[0] : string.Join(", ", parts[..^1]) + " and " + parts[^1];
@@ -266,5 +389,6 @@ public sealed class Watcher : IDisposable {
         old is not null && old.Vessels.Count == fresh.Count &&
         old.Vessels.Zip(fresh).All(p => p.First.Kind == p.Second.Kind && p.First.Slot == p.Second.Slot &&
                                          p.First.Name == p.Second.Name && p.First.Rank == p.Second.Rank &&
-                                         p.First.ReturnUtc == p.Second.ReturnUtc);
+                                         p.First.ReturnUtc == p.Second.ReturnUtc && p.First.RegisteredUtc == p.Second.RegisteredUtc &&
+                                         p.First.PartIds.SequenceEqual(p.Second.PartIds));
 }

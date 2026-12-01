@@ -9,7 +9,11 @@ using Lumina.Excel.Sheets;
 namespace AmicosSatchel.Modules.FcCommandCenter.Game;
 
 /// <summary>Free Company the current character belongs to.</summary>
-public readonly record struct FcInfo(ulong Id, string Name, int OnlineMembers, int TotalMembers);
+/// <param name="Rank">The FC's own rank, 1 to 30.</param>
+public readonly record struct FcInfo(ulong Id, string Name, int OnlineMembers, int TotalMembers, int Rank);
+
+/// <summary>One of the FC's ranks: its number in the game (0 is the master), name and how many hold it.</summary>
+public readonly record struct FcRank(int Number, string Name, int MemberCount);
 
 /// <summary>
 /// A company action currently running, read from the player's status effects.
@@ -28,14 +32,31 @@ public static unsafe class GameReader {
     public static FcInfo? ReadFc() {
         var proxy = InfoProxyFreeCompany.Instance();
         if (proxy == null || proxy->Id == 0) return null;
-        return new FcInfo(proxy->Id, proxy->NameString, proxy->OnlineMembers, proxy->TotalMembers);
+        return new FcInfo(proxy->Id, proxy->NameString, proxy->OnlineMembers, proxy->TotalMembers, proxy->Rank);
+    }
+
+    /// <summary>The FC's ranks, once the game has loaded them (after the Free Company window has been open).</summary>
+    public static List<FcRank> ReadRanks() {
+        var proxy = InfoProxyFreeCompany.Instance();
+        if (proxy == null || proxy->Id == 0) return [];
+
+        var ranks = new List<FcRank>();
+        foreach (ref readonly var rank in proxy->Ranks) {
+            var name = rank.NameString;
+            if (!string.IsNullOrWhiteSpace(name)) ranks.Add(new FcRank(rank.RankNumber, name.Trim(), rank.MemberCount));
+        }
+        return ranks;
     }
 
     /// <summary>
     /// The member list, filled in by the game while the Free Company window's Members tab is open.
     /// Null if it isn't loaded or belongs to a different FC.
     /// </summary>
-    public static List<(Member Member, bool Online)>? ReadRoster(ulong fcId) {
+    /// <remarks>
+    /// Each entry's rank number is in its sort field (the game sorts the list by rank). Check it against
+    /// <see cref="ReadRanks"/> before trusting it.
+    /// </remarks>
+    public static List<(Member Member, bool Online, int RankNumber)>? ReadRoster(ulong fcId) {
         var proxy = InfoProxyFreeCompanyMember.Instance();
         if (proxy == null || proxy->FreeCompanyId != fcId) return null;
 
@@ -45,7 +66,7 @@ public static unsafe class GameReader {
         var jobs = Services.DataManager.GetExcelSheet<ClassJob>();
         var worlds = Services.DataManager.GetExcelSheet<World>();
         var now = DateTime.UtcNow;
-        var members = new List<(Member, bool)>();
+        var members = new List<(Member, bool, int)>();
 
         for (var i = 0u; i < count; i++) {
             var entry = proxy->GetEntry(i);
@@ -61,7 +82,7 @@ public static unsafe class GameReader {
                 LastSeenUtc = now,
                 FirstSeenUtc = now,
             };
-            members.Add((member, IsOnline(entry->State)));
+            members.Add((member, IsOnline(entry->State), entry->Sort));
         }
 
         return members.Count == 0 ? null : members;
@@ -230,6 +251,8 @@ public static unsafe class GameReader {
                 Name = name,
                 Rank = sub.RankId,
                 ReturnUtc = FromUnix(sub.ReturnTime),
+                RegisteredUtc = FromUnix(sub.RegisterTime),
+                PartIds = [sub.HullId, sub.SternId, sub.BowId, sub.BridgeId],
             });
         }
 
@@ -245,10 +268,56 @@ public static unsafe class GameReader {
                 Name = name,
                 Rank = ship.RankId,
                 ReturnUtc = FromUnix(ship.ReturnTime),
+                RegisteredUtc = FromUnix(ship.RegisterTime),
+                PartIds = [ship.HullId, ship.SternId, ship.BowId, ship.BridgeId],
             });
         }
 
         return vessels.Count == 0 ? null : vessels;
+    }
+
+    /// <summary>Whether you're inside the FC's company workshop.</summary>
+    public static bool InWorkshop() {
+        var housing = HousingManager.Instance();
+        return housing != null && housing->WorkshopTerritory != null;
+    }
+
+    /// <summary>
+    /// Submersible sectors the FC has found and surveyed, while you're in the workshop; null elsewhere.
+    /// <paramref name="sectors"/> are rows in the SubmarineExploration sheet.
+    /// </summary>
+    public static (List<int> Unlocked, List<int> Explored)? ReadSectors(IEnumerable<int> sectors) {
+        if (!InWorkshop()) return null;
+
+        List<int> unlocked = [], explored = [];
+        foreach (var sector in sectors) {
+            if (sector is <= 0 or > byte.MaxValue) continue;
+            if (HousingManager.IsSubmarineExplorationUnlocked((byte)sector)) unlocked.Add(sector);
+            if (HousingManager.IsSubmarineExplorationExplored((byte)sector)) explored.Add(sector);
+        }
+        return (unlocked, explored);
+    }
+
+    /// <summary>Whether the game says your FC owns an estate. False can also mean it hasn't loaded yet.</summary>
+    public static bool FcOwnsEstate() {
+        var id = HousingManager.GetOwnedHouseId(EstateType.FreeCompanyEstate, 0);
+        return id.Id != 0 && id.Id != ulong.MaxValue && id.WorldId is > 0 and < ushort.MaxValue;
+    }
+
+    /// <summary>How many of an item you're carrying (normal and high quality), not counting the FC chest.</summary>
+    public static int OnHand(uint itemId) {
+        var inventory = InventoryManager.Instance();
+        if (inventory == null || itemId == 0) return 0;
+        return inventory->GetInventoryItemCount(itemId) + inventory->GetInventoryItemCount(itemId, true);
+    }
+
+    /// <summary>Names of everyone in your party, you included. Empty when you're not in a party.</summary>
+    public static List<string> PartyNames() {
+        var names = Services.PartyList.Select(m => m.Name.TextValue).Where(n => n.Length > 0).ToList();
+        if (names.Count == 0) return [];
+        var me = Services.ObjectTable.LocalPlayer?.Name.TextValue;
+        if (me is { Length: > 0 } && !names.Contains(me, StringComparer.OrdinalIgnoreCase)) names.Add(me);
+        return names;
     }
 
     /// <summary>Company actions running now, from your own status effects.</summary>

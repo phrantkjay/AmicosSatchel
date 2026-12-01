@@ -47,6 +47,9 @@ public sealed class SharePayload {
     public List<MemberNote>? MemberNotes { get; set; }
     public List<ChestChange>? ChestChanges { get; set; }
     public List<VoyageLoot>? Loot { get; set; }
+    public List<EventAttendance>? Attendance { get; set; }
+    public List<PromotionRule>? PromotionRules { get; set; }
+    public WorkshopStatus? Workshop { get; set; }
 }
 
 /// <summary>
@@ -93,6 +96,9 @@ public static class ShareCode {
             ChestChanges = sections.HasFlag(ShareSections.Chest) ? board.ChestChanges : null,
             Loot = sections.HasFlag(ShareSections.Workshop) ? board.Loot : null,
             Signups = sections.HasFlag(ShareSections.Signups) ? board.Signups : null,
+            Attendance = sections.HasFlag(ShareSections.Roster) ? board.Attendance : null,
+            PromotionRules = sections.HasFlag(ShareSections.Roster) ? board.PromotionRules : null,
+            Workshop = sections.HasFlag(ShareSections.Workshop) ? board.Workshop : null,
         };
 
     private static string Encode(SharePayload payload) {
@@ -159,6 +165,9 @@ public static class ShareCode {
         if (payload.MemberNotes is { } memberNotes) result += BoardMerge.Merge(board.MemberNotes, memberNotes);
         if (payload.ChestChanges is { } chestChanges) result += BoardMerge.Merge(board.ChestChanges, chestChanges);
         if (payload.Loot is { } loot) result += BoardMerge.Merge(board.Loot, loot);
+        if (payload.Attendance is { } attendance) result += BoardMerge.Merge(board.Attendance, attendance);
+        if (payload.PromotionRules is { } rules) result += BoardMerge.Merge(board.PromotionRules, rules);
+        if (payload.Workshop is { } workshop && board.Workshop.Absorb(workshop)) result += new MergeResult(0, 1);
 
         if (payload.Chest is { } chest) result += MergeChest(board.Chest, chest);
 
@@ -223,6 +232,8 @@ public static class ShareCode {
         Add("event sign-ups", payload.Signups?.Count(i => !i.Deleted));
         Add("chest changes", payload.ChestChanges?.Count(i => !i.Deleted));
         Add("voyage loot logs", payload.Loot?.Count(i => !i.Deleted));
+        Add("attendance marks", payload.Attendance?.Count(i => !i.Deleted && i.Present));
+        Add("promotion rules", payload.PromotionRules?.Count(i => !i.Deleted));
 
         return parts.Count == 0 ? "nothing" : string.Join(", ", parts);
     }

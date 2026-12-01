@@ -82,6 +82,10 @@ public sealed partial class CommandCenterWindow {
         var overdue = open.Count(t => t.DueUtc < DateTime.UtcNow);
 
         ImGui.TextDisabled($"{open.Count} open{(overdue > 0 ? $", {overdue} overdue" : "")}");
+        if (Officer && Promotions.Due(Board, DateTime.UtcNow).Count is > 0 and var promotions) {
+            ImGui.TextColored(theme.AccentText, promotions == 1 ? "1 member due for promotion" : $"{promotions} members due for promotion");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("See the Members tab.");
+        }
         if (mine.Count == 0) {
             ImGui.TextDisabled("Nothing assigned to you.");
             return;

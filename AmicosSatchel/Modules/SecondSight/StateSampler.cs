@@ -155,7 +155,7 @@ internal sealed class StateSampler : IDisposable {
         }
 
         return new StateMessage(new PlayerInfo(ToVec3(player.Position), player.Rotation), objects, fates, party, ObjectiveReader.Read(criticalEngagements),
-            MapExtrasReader.ReadFlag(), treasure, criticalEngagements);
+            MapExtrasReader.ReadFlag(), treasure, criticalEngagements, GateReader.Read());
     }
 
     /// <summary>Names of Island Sanctuary gathering nodes (trees, rocks, crops…), any capitalisation.</summary>

@@ -204,6 +204,30 @@ public sealed class VoyageLoot : BoardItem {
         StableId($"voyage|{kind}|{vessel}|{sentUtc.Ticks}");
 }
 
+/// <summary>Whether a member was at one event (one date of it, for repeating events).</summary>
+public sealed class EventAttendance : BoardItem {
+    public Guid EventId { get; set; }
+    public DateTime OccurrenceUtc { get; set; }
+    public string Member { get; set; } = "";
+    public bool Present { get; set; } = true;
+
+    /// <summary>Noted from the party at the start time, rather than ticked by an officer.</summary>
+    public bool FromParty { get; set; }
+
+    public static Guid IdFor(Guid eventId, DateTime occurrenceUtc, string member) =>
+        StableId($"attendance|{eventId}|{occurrenceUtc.Ticks}|{member.Trim().ToLowerInvariant()}");
+}
+
+/// <summary>An officer's rule for when to promote members, such as "Recruit to Member after 14 days".</summary>
+public sealed class PromotionRule : BoardItem {
+    public string FromRank { get; set; } = "";
+    public string ToRank { get; set; } = "";
+    public int Days { get; set; } = 14;
+
+    /// <summary>Count days since the member first showed up in the FC, rather than since they reached this rank.</summary>
+    public bool SinceJoining { get; set; }
+}
+
 public sealed class CustomMaterial {
     public string Name { get; set; } = "";
     public int Needed { get; set; }

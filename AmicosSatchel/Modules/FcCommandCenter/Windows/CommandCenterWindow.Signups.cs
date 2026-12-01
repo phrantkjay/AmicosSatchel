@@ -96,6 +96,82 @@ public sealed partial class CommandCenterWindow {
         Services.ChatGui.Print("[FC Command Center] Your event replies are copied. Send the code to an officer.");
     }
 
+    private string attendanceName = "";
+
+    private List<EventAttendance> AttendanceFor(FcEvent e, DateTime startUtc) =>
+        Board.Attendance.Where(a => !a.Deleted && a.EventId == e.Id && a.OccurrenceUtc == startUtc).ToList();
+
+    /// <summary>Who was at an event that has started: a count for everyone, a checklist for officers.</summary>
+    private void DrawAttendance(FcEvent e, DateTime startUtc) {
+        var marks = AttendanceFor(e, startUtc);
+        var there = marks.Where(a => a.Present).OrderBy(a => a.Member).ToList();
+        var summary = there.Count == 0 ? "Nobody noted as there yet" : there.Count == 1 ? "1 was there" : $"{there.Count} were there";
+
+        if (!Officer) {
+            if (there.Count > 0) {
+                ImGui.TextDisabled(summary);
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip(string.Join("\n", there.Select(a => a.Member)));
+            }
+            return;
+        }
+
+        if (!ImGui.TreeNode($"Who was there: {summary}###Attendance")) return;
+
+        // Everyone who replied or was noted, so ticking people off is quick.
+        var names = RepliesFor(e, startUtc).Where(r => r.Response != SignupResponse.NotGoing).Select(r => r.Member)
+            .Concat(marks.Select(a => a.Member))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        foreach (var name in names) {
+            var mark = marks.FirstOrDefault(a => Watcher.Same(a.Member, name));
+            var present = mark?.Present ?? false;
+            if (ImGui.Checkbox($"{name}##There{name}", ref present)) SetAttendance(e, startUtc, name, present);
+            if (mark is { FromParty: true, Present: true }) {
+                ImGui.SameLine();
+                ImGui.TextDisabled("(in the party)");
+            }
+            var reply = RepliesFor(e, startUtc).FirstOrDefault(r => Watcher.Same(r.Member, name));
+            if (reply is not null) {
+                ImGui.SameLine();
+                ImGui.TextDisabled($"said {ResponseLabel(reply.Response).ToLowerInvariant()}");
+            }
+        }
+
+        MemberField("AttendanceName", "Add someone who was there", ref attendanceName, 220 * Scale);
+        ImGui.SameLine();
+        using (ImRaii.Disabled(attendanceName.Trim().Length == 0)) {
+            if (ImGui.SmallButton("Add")) {
+                SetAttendance(e, startUtc, attendanceName.Trim(), true);
+                attendanceName = "";
+            }
+        }
+
+        var party = GameReader.PartyNames();
+        using (ImRaii.Disabled(party.Count == 0)) {
+            if (ImGui.SmallButton("Tick my party")) {
+                foreach (var name in party) SetAttendance(e, startUtc, name, true, fromParty: true);
+            }
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip(party.Count == 0 ? "You're not in a party." : string.Join(", ", party));
+
+        ImGui.TreePop();
+    }
+
+    private void SetAttendance(FcEvent e, DateTime startUtc, string member, bool present, bool fromParty = false) {
+        var id = EventAttendance.IdFor(e.Id, startUtc, member);
+        var mark = Board.Attendance.FirstOrDefault(a => a.Id == id);
+        if (mark is null) {
+            mark = new EventAttendance { Id = id, EventId = e.Id, OccurrenceUtc = startUtc, Member = member };
+            Board.Attendance.Add(mark);
+        }
+        mark.Present = present;
+        mark.FromParty = fromParty && present;
+        mark.Deleted = false;
+        Changed(mark);
+    }
+
     private static string ResponseLabel(SignupResponse response) => response switch {
         SignupResponse.Going => "Going",
         SignupResponse.Maybe => "Maybe",

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AmicosSatchel.Modules.FcCommandCenter;
+using AmicosSatchel.Modules.HousingCompanion;
 using AmicosSatchel.Modules.TailsOfChance;
 using AmicosSatchel.Modules.SecondSight;
 using Dalamud.Interface.Windowing;
@@ -29,6 +30,7 @@ public sealed class ModuleManager : IDisposable {
         new TailsOfChanceModule(),
         new SecondSightModule(),
         new FcCommandCenterModule(),
+        new HousingCompanionModule(),
     ];
 
     public bool IsEnabled(Module module) =>

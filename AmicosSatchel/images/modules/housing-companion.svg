@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Housing Companion feature image: a cottage with a lit window, a sprouting garden and a lottery ticket.
+       Source for images/modules/housing-companion.png (128x128). Same palette as the plugin icon. -->
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="46%" r="50%">
+      <stop offset="0" stop-color="#8fd8ff" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#8fd8ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0d68f"/>
+      <stop offset="1" stop-color="#c9a24a"/>
+    </linearGradient>
+    <linearGradient id="window" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fd8ff"/>
+      <stop offset="1" stop-color="#4fb4f0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="104" fill="#0e1636"/>
+  <rect x="22" y="22" width="468" height="468" rx="86" fill="none" stroke="#c9a24a" stroke-width="8"/>
+  <rect x="40" y="40" width="432" height="432" rx="70" fill="none" stroke="#c9a24a" stroke-width="2" opacity=".7"/>
+
+  <circle cx="256" cy="236" r="190" fill="url(#glow)"/>
+
+  <!-- Ground -->
+  <path d="M84 392 Q256 360 428 392 L428 404 Q256 374 84 404 Z" fill="#c9a24a" opacity=".55"/>
+
+  <!-- Chimney -->
+  <rect x="318" y="118" width="34" height="64" fill="#16204a" stroke="url(#gold)" stroke-width="8"/>
+
+  <!-- House body -->
+  <path d="M146 226 L366 226 L366 388 L146 388 Z" fill="#16204a" stroke="url(#gold)" stroke-width="12" stroke-linejoin="round"/>
+
+  <!-- Roof -->
+  <path d="M116 238 L256 108 L396 238" fill="none" stroke="url(#gold)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M146 226 L256 124 L366 226 Z" fill="#a3202b"/>
+  <path d="M256 124 L366 226 L256 226 Z" fill="#000" opacity=".18"/>
+
+  <!-- Door -->
+  <path d="M232 388 L232 318 Q256 296 280 318 L280 388 Z" fill="#c9343f" stroke="url(#gold)" stroke-width="6"/>
+  <circle cx="270" cy="352" r="5" fill="#f0d68f"/>
+
+  <!-- Lit window -->
+  <rect x="168" y="262" width="48" height="48" rx="6" fill="url(#window)" stroke="url(#gold)" stroke-width="6"/>
+  <path d="M192 262 V310 M168 286 H216" stroke="#16204a" stroke-width="5"/>
+  <rect x="296" y="262" width="48" height="48" rx="6" fill="url(#window)" stroke="url(#gold)" stroke-width="6"/>
+  <path d="M320 262 V310 M296 286 H344" stroke="#16204a" stroke-width="5"/>
+
+  <!-- Sprout -->
+  <g transform="translate(108 392)">
+    <path d="M0 0 C0 -26 2 -44 0 -60" stroke="#6fcf7a" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M0 -40 C-28 -46 -40 -68 -38 -84 C-14 -80 2 -64 0 -40 Z" fill="#6fcf7a"/>
+    <path d="M0 -54 C22 -66 40 -62 50 -50 C32 -38 12 -40 0 -54 Z" fill="#8fe39a"/>
+  </g>
+
+  <!-- Lottery ticket -->
+  <g transform="translate(398 330) rotate(-14)">
+    <path d="M-44 -30 H44 V-10 A10 10 0 0 0 44 10 V30 H-44 V10 A10 10 0 0 0 -44 -10 Z" fill="#f0d68f" stroke="#c9a24a" stroke-width="4"/>
+    <path d="M-16 -24 V24" stroke="#c9a24a" stroke-width="3" stroke-dasharray="6 5"/>
+    <circle cx="14" cy="0" r="12" fill="#4fb4f0"/>
+    <circle cx="14" cy="0" r="5" fill="#fff" opacity=".7"/>
+  </g>
+</svg>

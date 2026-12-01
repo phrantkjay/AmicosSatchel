@@ -70,6 +70,10 @@ public sealed partial class CommandCenterWindow {
             ImGui.SetClipboardText($"**{a.Title}**\n{a.Body}".TrimEnd());
             Services.ChatGui.Print("[FC Command Center] Announcement copied. Paste it into Discord.");
         }
+        if (HasWebhook) {
+            ImGui.SameLine();
+            PostToDiscordButton($"Post{a.Id}", () => $"**{a.Title}**\n{a.Body}".TrimEnd(), $"\"{a.Title}\"", small: true);
+        }
 
         if (!Officer) return;
         ImGui.SameLine();

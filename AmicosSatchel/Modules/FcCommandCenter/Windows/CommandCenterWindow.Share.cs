@@ -20,7 +20,7 @@ public sealed partial class CommandCenterWindow {
         (ShareSections.Rotation, "Company action rotation"),
         (ShareSections.Workshop, "Workshop projects, voyages and loot"),
         (ShareSections.Chest, "Chest contents, notes and change log"),
-        (ShareSections.Roster, "Member list and member notes"),
+        (ShareSections.Roster, "Members, notes, ranks and attendance"),
     ];
 
     private const int PasteBoxLimit = 32_000;
@@ -113,6 +113,11 @@ public sealed partial class CommandCenterWindow {
             ImGui.SetClipboardText(ShareCode.DiscordPost(Board, upcoming));
             exportStatus = "Copied this week's events and pinned announcements. Event times show in each reader's own time zone on Discord.";
         }
+        if (HasWebhook) {
+            ImGui.SameLine();
+            PostToDiscordButton("Weekly", () => ShareCode.DiscordPost(Board, Schedule.Upcoming(Board, DateTime.UtcNow, TimeSpan.FromDays(7))), "this week's post");
+        }
+        if (HasWebhook && discord.Status.Length > 0) Hint(discord.Status);
 
         if (exportStatus.Length > 0) Hint(exportStatus);
     }

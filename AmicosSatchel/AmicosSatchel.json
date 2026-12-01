@@ -2,7 +2,7 @@
   "Author": "Phrantk Amico",
   "Name": "Amico's Satchel",
   "Punchline": "A satchel of small, handy features you can switch on and off.",
-  "Description": "A collection of small quality-of-life features in one plugin. Open it with /satchel to see every feature and turn each one on or off.\n\nIncludes:\n- Tails of Chance: shows your odds of finishing Wondrous Tails with one, two or three lines, right inside the journal.\n- Amico's Second Sight: a live map on your second screen. Shows your position, nearby objects, FATEs, Critical Engagements, hunt marks, vistas and more in the Amico's Second Sight desktop app, which it downloads for you. Optional: teleport and set your map flag from the map.\n- FC Command Center: a dashboard for your Free Company with an event calendar, company action rotation, chest notes, workshop projects and voyages, announcements and officer tasks. Share it with members using copy-and-paste share codes.",
+  "Description": "A collection of small quality-of-life features in one plugin. Open it with /satchel to see every feature and turn each one on or off.\n\nIncludes:\n- Tails of Chance: shows your odds of finishing Wondrous Tails with one, two or three lines, right inside the journal.\n- Amico's Second Sight: a live map on your second screen. Shows your position, nearby objects, FATEs, Critical Engagements, hunt marks, vistas and more in the Amico's Second Sight desktop app, which it downloads for you. Optional: teleport and set your map flag from the map.\n- FC Command Center: a dashboard for your Free Company with an event calendar and attendance, company action rotation, chest notes, workshop projects and voyages with a getting-started guide, member ranks and promotion rules, announcements and officer tasks. Share it with members using copy-and-paste share codes, and post to Discord through a webhook.\n- Housing Companion: keeps track of your housing. The lottery schedule, your entries with entry counts from PaissaDB, reminders when results are out and before your claim window closes, the estates you own with a demolition countdown from your last visit, garden beds to tend and harvest, dates of your own and housing checklists.",
   "Tags": [
     "utility",
     "quality of life",
@@ -11,7 +11,12 @@
     "map",
     "minimap",
     "free company",
-    "fc"
+    "fc",
+    "discord",
+    "workshop",
+    "housing",
+    "lottery",
+    "gardening"
   ],
   "RepoUrl": "https://github.com/phrantkjay/AmicosSatchel"
 }

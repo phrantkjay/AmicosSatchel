@@ -44,18 +44,20 @@ public sealed partial class CommandCenterWindow : Window {
     private readonly Watcher watcher;
     private readonly Catalog catalog;
     private readonly Configuration configuration;
+    private readonly DiscordWebhook discord;
 
     private SatchelTheme theme = SatchelTheme.CrystalBoard;
     private IDisposable? pushedStyle;
     private Tab? jumpTo;
     private Tab currentTab = Tab.Overview;
 
-    public CommandCenterWindow(BoardStore store, Watcher watcher, Catalog catalog, Configuration configuration)
+    public CommandCenterWindow(BoardStore store, Watcher watcher, Catalog catalog, Configuration configuration, DiscordWebhook discord)
         : base("FC Command Center##FcCommandCenter") {
         this.store = store;
         this.watcher = watcher;
         this.catalog = catalog;
         this.configuration = configuration;
+        this.discord = discord;
 
         Size = new Vector2(780, 580);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -156,6 +158,19 @@ public sealed partial class CommandCenterWindow : Window {
     private void Changed(BoardItem item) {
         item.Touch(Watcher.PlayerName);
         store.MarkChanged();
+    }
+
+    /// <summary>Whether an officer has set up a Discord webhook on this PC.</summary>
+    private bool HasWebhook => Officer && configuration.FcCommandCenter.DiscordWebhook.Length > 0;
+
+    /// <summary>A "Post to Discord" button; posts <paramref name="text"/> when pressed. Draws nothing without a webhook.</summary>
+    private void PostToDiscordButton(string id, Func<string> text, string what, bool small = false) {
+        if (!HasWebhook) return;
+        using (ImRaii.Disabled(discord.Busy)) {
+            var label = $"Post to Discord##{id}";
+            if (small ? ImGui.SmallButton(label) : ImGui.Button(label)) discord.Post(configuration.FcCommandCenter.DiscordWebhook, text(), what);
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip(discord.Status.Length > 0 ? discord.Status : "Posts to the channel set in the module's settings.");
     }
 
     private int UnreadAnnouncements() =>

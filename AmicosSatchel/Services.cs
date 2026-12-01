@@ -25,4 +25,8 @@ internal sealed class Services {
     [PluginService] public static ICondition Condition { get; private set; } = null!;
     [PluginService] public static IGameConfig GameConfig { get; private set; } = null!;
     [PluginService] public static IUnlockState UnlockState { get; private set; } = null!;
+
+    // Used by the Housing Companion module to read a vacant plot's placard when you open it.
+    [PluginService] public static ISigScanner SigScanner { get; private set; } = null!;
+    [PluginService] public static IGameInteropProvider GameInterop { get; private set; } = null!;
 }

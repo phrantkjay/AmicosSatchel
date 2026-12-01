@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using AmicosSatchel.Modules.FcCommandCenter;
+using AmicosSatchel.Modules.HousingCompanion;
 using AmicosSatchel.Windows;
 using Dalamud.Configuration;
 
@@ -58,6 +59,9 @@ public sealed class Configuration : IPluginConfiguration {
 
     /// <summary>Settings for the FC Command Center module. Its boards are saved in their own files.</summary>
     public FcCommandCenterSettings FcCommandCenter { get; set; } = new();
+
+    /// <summary>Settings for the Housing Companion module. Its estates, entries and gardens are saved in their own file.</summary>
+    public HousingCompanionSettings HousingCompanion { get; set; } = new();
 
     public void Save() => Services.PluginInterface.SavePluginConfig(this);
 }

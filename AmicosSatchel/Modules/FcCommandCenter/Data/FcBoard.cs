@@ -33,10 +33,13 @@ public sealed class FcBoard {
     public List<MemberNote> MemberNotes { get; set; } = [];
     public List<ChestChange> ChestChanges { get; set; } = [];
     public List<VoyageLoot> Loot { get; set; } = [];
+    public List<EventAttendance> Attendance { get; set; } = [];
+    public List<PromotionRule> PromotionRules { get; set; } = [];
 
     public ChestSnapshot Chest { get; set; } = new();
     public VoyageSnapshot? Voyages { get; set; }
     public RosterSnapshot? Roster { get; set; }
+    public WorkshopStatus Workshop { get; set; } = new();
 
     // Only for this PC; never exported.
 
@@ -45,6 +48,12 @@ public sealed class FcBoard {
 
     /// <summary>Alerts already sent (event reminders, voyages back, actions ending), as "what @ ticks".</summary>
     public HashSet<string> RemindedStarts { get; set; } = [];
+
+    /// <summary>Workshop guide steps ticked off by hand, by step key.</summary>
+    public HashSet<string> GuideTicked { get; set; } = [];
+
+    /// <summary>Which vessel the workshop guide walks through first.</summary>
+    public VesselKind GuideVessel { get; set; } = VesselKind.Airship;
 
     /// <summary>Drops long-deleted items and old reminder marks. Called after loading.</summary>
     public void Tidy() {
@@ -56,11 +65,13 @@ public sealed class FcBoard {
         ChestNotes.RemoveAll(i => i.Deleted && i.UpdatedUtc < cutoff);
         Projects.RemoveAll(i => i.Deleted && i.UpdatedUtc < cutoff);
         MemberNotes.RemoveAll(i => i.Deleted && i.UpdatedUtc < cutoff);
+        PromotionRules.RemoveAll(i => i.Deleted && i.UpdatedUtc < cutoff);
 
         // Logs only keep a while, so files and share codes stay small.
         Signups.RemoveAll(s => s.OccurrenceUtc < DateTime.UtcNow - TimeSpan.FromDays(30));
         ChestChanges.RemoveAll(c => c.SeenUtc < DateTime.UtcNow - KeepLogsFor);
         Loot.RemoveAll(l => l.ReturnUtc < DateTime.UtcNow - KeepLogsFor);
+        Attendance.RemoveAll(a => a.OccurrenceUtc < DateTime.UtcNow - KeepLogsFor);
         Chest.GilHistory.RemoveAll(g => g.Utc < DateTime.UtcNow - TimeSpan.FromDays(365));
 
         var oldTicks = (DateTime.UtcNow - TimeSpan.FromDays(2)).Ticks;

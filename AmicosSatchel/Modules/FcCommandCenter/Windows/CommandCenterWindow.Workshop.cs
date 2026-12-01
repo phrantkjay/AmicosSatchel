@@ -15,6 +15,7 @@ public sealed partial class CommandCenterWindow {
     private Guid? openProject;
 
     private void DrawWorkshop() {
+        DrawWorkshopGuide();
         DrawVoyages();
         DrawLoot();
         DrawProjects();
@@ -63,10 +64,7 @@ public sealed partial class CommandCenterWindow {
         if (Officer) {
             if (SearchCombo("AddProject", "Track a workshop project…", ref recipeFilter, catalog.Recipes, r => r.Name, r => r.Category,
                     out var recipe, 300 * Scale) && recipe is not null) {
-                var p = new WorkshopProject { Name = recipe.Name, SequenceId = recipe.Id, Assignee = Watcher.PlayerName };
-                Board.Projects.Add(p);
-                Changed(p);
-                openProject = p.Id;
+                TrackRecipe(recipe);
             }
             ImGui.SameLine();
             if (ImGui.Button("Other project")) {
@@ -161,8 +159,11 @@ public sealed partial class CommandCenterWindow {
         }
     }
 
-    /// <summary>Table of materials with how many the chest held when last read, and who's bringing them.</summary>
-    private void DrawMaterials(WorkshopProject project, string id, IEnumerable<(uint ItemId, int Needed, string Detail)> materials) {
+    /// <summary>
+    /// Table of materials with how many the chest held when last read, and who's bringing them
+    /// (only for a tracked <paramref name="project"/>).
+    /// </summary>
+    private void DrawMaterials(WorkshopProject? project, string id, IEnumerable<(uint ItemId, int Needed, string Detail)> materials) {
         using var table = ImRaii.Table($"##{id}", 5, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp);
         if (!table) return;
 
@@ -198,7 +199,8 @@ public sealed partial class CommandCenterWindow {
 
             ImGui.TableNextColumn();
             using var row = ImRaii.PushId((int)itemId);
-            PledgeField(project, itemId.ToString());
+            if (project is not null) PledgeField(project, itemId.ToString());
+            else ImGui.TextDisabled("–");
         }
     }
 

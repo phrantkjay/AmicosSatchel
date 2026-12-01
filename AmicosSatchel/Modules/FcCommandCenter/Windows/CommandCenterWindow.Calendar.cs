@@ -113,6 +113,7 @@ public sealed partial class CommandCenterWindow {
         if (details.Length > 0) ImGui.TextDisabled(details);
         if (e.Description.Length > 0) Hint(e.Description);
         DrawSignups(e, start);
+        if (start <= DateTime.UtcNow) DrawAttendance(e, start);
     }
 
     private void DrawEventEditor(FcEvent e) {

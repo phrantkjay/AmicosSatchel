@@ -42,22 +42,39 @@ A live map of your zone to keep on a second screen. The module feeds the Amico's
 
 A dashboard for Free Company officers and members. Open it with `/fcc` (add a tab name to jump to it, such as `/fcc tasks`).
 
-- **Calendar**: FC events by month, one-off or repeating every week or two, shown in your own time zone, with chat reminders before they start. Everyone can reply Going, Maybe or Can't go, and officers see the headcount by role (tanks, healers, DPS)
+- **Calendar**: FC events by month, one-off or repeating every week or two, shown in your own time zone, with chat reminders before they start. Everyone can reply Going, Maybe or Can't go, and officers see the headcount by role (tanks, healers, DPS). Once an event starts, officers can tick off who was there; anyone in your party when it starts is ticked for you
 - **Announcements**: news for members, with pinning, expiry dates and a "new" marker for what you haven't read
 - **Tasks**: officer task assignments with an assignee, due date, priority and status
 - **Company actions**: what's running now and how long it has left, plus the planned rotation with stock counts and the next one to activate
 - **Chest**: what the FC chest held when it was last opened, added up across pages, with notes per item and a warning when something drops below its minimum. Also logs the FC's gil over time and what went in and out of the chest between readings
-- **Workshop**: submersible and airship return times, a log of what each voyage brought back, and workshop projects with every phase's materials filled in from the game, checked against the chest, and a note of who's bringing what
-- **Members**: the FC roster with when each member was last seen online, a filter for inactive members, and private officer notes. The roster also fills the name pickers for tasks, hosts and project leads
+- **Workshop**: submersible and airship return times, a log of what each voyage brought back, and workshop projects with every phase's materials filled in from the game, checked against the chest, and a note of who's bringing what. A **Getting started** guide walks an FC through its first vessel (see below)
+- **Members**: the FC roster with each member's rank, when they were last seen online, how many events they came to in the last 30 days, a filter for inactive members, and private officer notes. Officers can set promotion rules (such as "Recruit to Member after 14 days in the FC") and see who's due. The roster also fills the name pickers for tasks, hosts and project leads
+
+#### Getting started with the workshop
+
+The Workshop tab opens with a step-by-step guide for FCs that have never used the company workshop. Each step ticks itself off from what the game shows, and any step the game can't confirm can be ticked by hand:
+
+1. **FC rank 6**: needed to buy land, and to buy Ceruleum Tanks and Flight or Dive Credits with company credits
+2. **An FC house**: any size works
+3. **The company workshop**: bought at the entrance to the private chambers inside the FC house. Ticks off the first time you step inside
+4. **The first blueprint** (submersibles only): made at the schematic board, with the materials it needs checked against the FC chest and your bags
+5. **The four parts**: each one's materials across every phase, what the chest is short of, and a button to track it as a project. Airships start with Bronco-type parts, which need no blueprint; submersibles start with Shark-class parts
+6. **Registering the vessel**: the Flight or Dive Credits it needs, and how many you have
+7. **The first voyage**: the Ceruleum Tanks it needs, and where a rank 1 vessel can go
+8. **Routes for your rank**: each vessel's destinations with the rank and tanks they need, and for submersibles which sectors the FC has found and surveyed. Also where to go to unlock room for the next vessel
+9. **Repairs**: how many Magitek Repair Materials a full repair of each vessel takes, against what you have
+10. **Upgrades**: the next class of parts each vessel can take, the rank it opens at, and its blueprint's materials
+
+Part recipes, ranks, tanks per destination and repair costs all come from the game's own data, so they stay right after patches. The game doesn't show part condition or which Sea of Clouds sectors have been found, so the guide says when to check the voyage control panel instead.
 
 Chat alerts (each can be turned off in the module's settings, with an optional sound):
 
 - An event is about to start
 - A submersible or airship is back
 - A company action is about to end, naming the next one in your rotation
-- On login: new announcements, tasks assigned to you and overdue tasks
+- On login: new announcements, tasks assigned to you and overdue tasks, and for officers, members due for promotion
 
-The game data is read-only and only fills in when you open the matching window in game: the FC chest, the workshop's voyage control panel, or the Free Company window's Members tab.
+The game data is read-only and only fills in when you open the matching window in game: the FC chest, the workshop's voyage control panel, or the Free Company window's Members tab (which also fills in ranks). The FC's rank, whether it owns a house, your party and the items in your bags are read as you play.
 
 #### Sharing
 
@@ -67,7 +84,35 @@ Members send their event replies back the same way: **Copy my reply code** holds
 
 The Share tab can also copy a Discord post with this week's events (as Discord timestamps, so everyone sees their own time zone) and pinned announcements, and save the events as an `.ics` calendar file for Google Calendar, Outlook or Apple Calendar.
 
+#### Posting to Discord
+
+An officer can paste a Discord channel's webhook link into the module's settings (in Discord: channel settings, Integrations, Webhooks). The weekly post and each announcement then get a **Post to Discord** button that posts straight to that channel. This is off until a link is added. The link stays on that PC and never goes in share codes. Nothing is sent until someone presses a Post button, and posts never ping anyone.
+
 Members who only read the board can turn off **Officer tools** in the module's settings.
+
+### Housing Companion
+
+The personal side of housing, for every character on your PC. Open it with `/housing` (add a tab name to jump to it, such as `/housing garden`). It goes well with PaissaHouse: PaissaHouse finds open plots, and the Housing Companion keeps track of the ones you enter and the houses you keep.
+
+- **Lottery**: where the lottery is right now (entry or results period) and when each phase ends, in your own time. Add the plots you enter: press **Add entry** and click the plot's placard, and its location, size, whether it's for individuals or Free Companies, price, number of entries and drawing time fill in on their own (or type them in yourself). Each one shows where it stands: waiting, results out, claim it by a set time, or collect your refund. **Check PaissaDB** fills in how many entries each plot has, and its size and price
+- **Estates**: your private estates, Free Company estates, apartments, private chambers and shared estates, found when you log in on each character. Going inside counts as a visit, and each estate shows its auto-demolition timer: how long until 45 days pass without one. When an estate is at risk, a warning banner appears at the top of the Overview
+- **Garden**: your garden patches and flowerpots, what's planted in each bed and when, when to tend next and when each crop will be ready. Growth times are remembered per seed
+- **Dates**: housing dates of your own, once or repeating, with a chat reminder
+- **Checklists**: ready-made lists for before the lottery, after winning, after losing, moving out, a gardening round and keeping the house standing, or your own
+- **Overview**: everything coming up across the tabs, most pressing first
+
+Chat alerts (each can be turned off in the module's settings, with an optional sound):
+
+- The results are out for a plot you entered, and a reminder to claim one you won before the results period ends
+- A new entry period has started, and entries close soon without one from you (when you tell it you're looking for a plot)
+- You haven't gone inside an estate for a while
+- A garden bed needs tending, or a crop is ready to harvest
+- A date of your own is coming up
+- On login: anything above that's waiting for you
+
+The lottery runs on one nine-day schedule for every world (five days of entries, four of results), so the plugin works it out without asking the game. If maintenance ever shifts it, set the real time from the in-game Timers window, or use PaissaDB's time when it disagrees.
+
+The game data is read-only: owned estates, whether you're inside one, and what a vacant plot's placard says when you open it. Everything is saved on your PC. PaissaDB is only contacted when you press **Check PaissaDB**, or every so often if you turn that on, and only for the worlds you entered on.
 
 ## License
 
