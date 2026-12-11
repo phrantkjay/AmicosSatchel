@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using Dalamud.Game.Text.SeStringHandling;
 using FFXIVClientStructs.FFXIV.Client.Game.InstanceContent;
 using XIVMap.Shared;
 
@@ -10,7 +9,6 @@ namespace AmicosSatchel.Modules.SecondSight;
 /// one its CE window shows). Read-only; game thread. Empty anywhere else.
 /// </summary>
 internal static unsafe class CriticalEngagementReader {
-    private const int MaxNameLength = 256;
 
     public static List<CriticalEngagementInfo> Read() {
         var result = new List<CriticalEngagementInfo>();
@@ -42,7 +40,7 @@ internal static unsafe class CriticalEngagementReader {
             var marker = ce.MapMarker;
             result.Add(new CriticalEngagementInfo(
                 ce.DynamicEventId,
-                Text(in ce.Name),
+                GameText.Read(in ce.Name),
                 new Vec3(marker.Position.X, marker.Position.Y, marker.Position.Z),
                 marker.Radius,
                 (CriticalEngagementState)ce.State,
@@ -93,9 +91,4 @@ internal static unsafe class CriticalEngagementReader {
             Services.Log.Info($"[ce] id={ce.DynamicEventId} state={ce.State} now={now} start={ce.StartTimestamp} left={ce.SecondsLeft} " +
                             $"reg={RegistrationSeconds(in ce)} warmup={WarmupSeconds(in ce)} duration={ce.SecondsDuration}");
     }
-
-    private static string Text(in FFXIVClientStructs.FFXIV.Client.System.String.Utf8String text)
-        => !text.StringPtr.HasValue || text.StringLength <= 0 || text.StringLength > MaxNameLength
-            ? ""
-            : SeString.Parse(text.AsSpan()).TextValue;
 }

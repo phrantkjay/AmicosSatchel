@@ -1,4 +1,3 @@
-using Dalamud.Game.Text.SeStringHandling;
 using FFXIVClientStructs.FFXIV.Client.Game.GoldSaucer;
 using XIVMap.Shared;
 
@@ -9,7 +8,6 @@ namespace AmicosSatchel.Modules.SecondSight;
 /// timer use). Read-only; game thread. Null when no GATE is on.
 /// </summary>
 internal static unsafe class GateReader {
-    private const int MaxNameLength = 256;
     private static bool errorLogged;
     private static long loggedStart = -1;
 
@@ -26,9 +24,9 @@ internal static unsafe class GateReader {
                 return null; // over; the director lingers a while after
 
             // The game often leaves the title empty, so fall back to the GATE's own name.
-            var name = Text(in director->Title);
+            var name = GameText.Read(in director->Title);
             if (name.Length == 0)
-                name = Text(in gate->MapMarkerTooltipText);
+                name = GameText.Read(in gate->MapMarkerTooltipText);
             if (name.Length == 0)
                 name = GateName(gate->GateType);
 
@@ -83,9 +81,4 @@ internal static unsafe class GateReader {
         Services.Log.Info($"[gate] now={now} start={start} directorEnd={gate->GoldSaucerDirector.DirectorEndTimestamp} " +
                           $"end={gate->EndTimestamp} type={gate->GateType} flags={gate->Flags} level={gate->MapMarkerLevelId} icon={gate->MapMarkerIconId}");
     }
-
-    private static string Text(in FFXIVClientStructs.FFXIV.Client.System.String.Utf8String text)
-        => !text.StringPtr.HasValue || text.StringLength <= 0 || text.StringLength > MaxNameLength
-            ? ""
-            : SeString.Parse(text.AsSpan()).TextValue;
 }

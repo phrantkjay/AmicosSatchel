@@ -1,6 +1,6 @@
 using System.Linq;
 using System.Collections.Generic;
-using Dalamud.Game.Text.SeStringHandling;
+using Dalamud.Game.ClientState.Conditions;
 using FFXIVClientStructs.FFXIV.Client.Game.Event;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.System.String;
@@ -19,8 +19,16 @@ internal static unsafe class ObjectiveReader {
     public static List<ObjectiveInfo> Read(List<CriticalEngagementInfo> criticalEngagements) {
         var result = new List<ObjectiveInfo>();
         var map = GameMap.Instance();
-        if (map == null)
+        if (map == null || !IsSafeToRead()) {
+            names.Clear();
             return result;
+        }
+
+        // Names belong to one zone; don't carry them into the next.
+        if (namesTerritory != Services.ClientState.TerritoryType) {
+            namesTerritory = Services.ClientState.TerritoryType;
+            names.Clear();
+        }
 
         foreach (ref readonly var marker in map->QuestMarkers)
             Add(result, ObjectiveKind.Quest, in marker);
@@ -39,7 +47,61 @@ internal static unsafe class ObjectiveReader {
                 Services.Log.Warning(ex, "Could not read the game map's event markers; skipping them");
             eventMarkerErrorLogged = true;
         }
+
+        // Keep only the names used this time: if a marker goes and comes back, it's read afresh.
+        (names, usedNames) = (usedNames, names);
+        usedNames.Clear();
         return result;
+    }
+
+    /// <summary>
+    /// False while changing zones or loading, when the game may be taking its marker lists, and
+    /// the text they point at, apart.
+    /// </summary>
+    private static bool IsSafeToRead()
+        => Services.ClientState.IsLoggedIn
+           && Services.ClientState.TerritoryType != 0
+           && Services.ObjectTable.LocalPlayer != null
+           && !Services.Condition[ConditionFlag.BetweenAreas]
+           && !Services.Condition[ConditionFlag.BetweenAreas51];
+
+    // What makes a marker the same one as last time. The tooltip is only its address, so that a
+    // marker given a new tooltip is read again; it's never followed from here.
+    private readonly record struct MarkerKey(
+        uint Territory, uint Map, uint Icon, System.Numerics.Vector3 Position,
+        uint Objective, uint Level, ushort Data, sbyte State, int End, nint Tooltip);
+
+    private readonly record struct MarkerName(string Text, long ReadAt);
+
+    // How often the name of a marker the game is keeping current is read again, in case it changed.
+    private const long NameRefreshMs = 1000;
+
+    private static Dictionary<MarkerKey, MarkerName> names = [];
+    private static Dictionary<MarkerKey, MarkerName> usedNames = [];
+    private static uint namesTerritory;
+
+    /// <summary>The marker's name, following the game's pointer to it as rarely as possible.</summary>
+    /// <param name="current">
+    /// Whether the game is keeping this marker up to date. If not, its tooltip may be long gone,
+    /// so a name that was read once is kept for as long as the marker is there.
+    /// </param>
+    private static string Name(in MapMarkerData data, bool current) {
+        if (data.TooltipString == null)
+            return "";
+
+        var key = new MarkerKey(data.TerritoryTypeId, data.MapId, data.IconId, data.Position,
+            data.ObjectiveId, data.LevelId, data.DataId, data.EventState, data.EndTimestamp, (nint)data.TooltipString);
+        if (usedNames.TryGetValue(key, out var name))
+            return name.Text;
+
+        var now = System.Environment.TickCount64;
+        if (!names.TryGetValue(key, out name) || (current && now - name.ReadAt >= NameRefreshMs)) {
+            // A marker left over from another zone: whatever held its name has gone with that zone.
+            var leftOver = !current && data.TerritoryTypeId != Services.ClientState.TerritoryType;
+            name = new MarkerName(leftOver ? "" : GameText.Read(data.TooltipString), now);
+        }
+        usedNames[key] = name;
+        return name.Text;
     }
 
     private static bool eventMarkerErrorLogged;
@@ -64,14 +126,19 @@ internal static unsafe class ObjectiveReader {
 
         // The map agent's own list is refreshed only while the map window is open. In PvP, where
         // objectives change hands all the time, ask the game to build a fresh one instead.
+        // While the map window is closed, the tooltips of the agent's list can point at text the
+        // game has already freed (an event or mission that has ended since).
         var markers = agent->EventMarkers.AsSpan();
-        if (Services.ClientState.IsPvPExcludingDen && ReadFreshEventMarkers() is { Length: > 0 } fresh)
+        var current = agent->IsAgentActive();
+        if (Services.ClientState.IsPvPExcludingDen && ReadFreshEventMarkers() is { Length: > 0 } fresh) {
             markers = fresh;
+            current = true;
+        }
 
         foreach (ref readonly var data in markers) {
             if (data.IconId == 0 || data.TerritoryTypeId == 0 || IsFate(data.Position, fates))
                 continue;
-            var name = Text(data.TooltipString);
+            var name = Name(in data, current);
             result.Add(new ObjectiveInfo(
                 ObjectiveKind.Event,
                 name,
@@ -90,7 +157,8 @@ internal static unsafe class ObjectiveReader {
 
     /// <summary>
     /// The event markers as they are right now, built by the same game function the map window
-    /// uses. Empty if it can't be called. The result is only valid until the next call.
+    /// uses. Empty if it can't be called. Use the result straight away: it and the
+    /// text it points at are only good for this frame, and it's emptied before the next call.
     /// </summary>
     private static System.Span<MapMarkerData> ReadFreshEventMarkers() {
         if (freshMarkersFailed)
@@ -127,7 +195,7 @@ internal static unsafe class ObjectiveReader {
     /// </summary>
     public static int LogMapMarkers() {
         var agent = AgentMap.Instance();
-        if (agent == null)
+        if (agent == null || !IsSafeToRead())
             return 0;
 
         var count = 0;
@@ -135,18 +203,18 @@ internal static unsafe class ObjectiveReader {
         foreach (ref readonly var data in agent->EventMarkers.AsSpan()) {
             if (data.TerritoryTypeId != 0 && data.TerritoryTypeId != Services.ClientState.TerritoryType) continue; // left over from another zone
             count++;
-            var tooltip = Text(data.TooltipString);
+            var tooltip = GameText.Read(data.TooltipString);
             Services.Log.Information($"[markers] event icon {data.IconId} type {data.MarkerType} state {data.EventState} flags {data.Flags} data {data.DataId} level {data.LevelId} objective {data.ObjectiveId} terr {data.TerritoryTypeId} map {data.MapId} pos {data.Position} r {data.Radius} end {data.EndTimestamp} \"{tooltip}\"");
         }
         var index = 0;
         foreach (ref readonly var marker in agent->MiniMapMarkers) {
             if (marker.MapMarker.IconId != 0)
-                Services.Log.Information($"[markers] minimap[{index}] icon {marker.MapMarker.IconId}/{marker.MapMarker.SecondaryIconId} type {marker.DataType} key {marker.DataKey} flags {marker.MapMarker.IconFlags} scale {marker.MapMarker.Scale} at {marker.MapMarker.X},{marker.MapMarker.Y} \"{marker.MapMarker.Subtext}\"");
+                Services.Log.Information($"[markers] minimap[{index}] icon {marker.MapMarker.IconId}/{marker.MapMarker.SecondaryIconId} type {marker.DataType} key {marker.DataKey} flags {marker.MapMarker.IconFlags} scale {marker.MapMarker.Scale} at {marker.MapMarker.X},{marker.MapMarker.Y} \"{GameText.Read(marker.MapMarker.Subtext.Value)}\"");
             index++;
         }
         for (var i = 0; i < agent->MapMarkerCount && i < agent->MapMarkers.Length; i++) {
             ref readonly var marker = ref agent->MapMarkers[i];
-            Services.Log.Information($"[markers] map icon {marker.MapMarker.IconId}/{marker.MapMarker.SecondaryIconId} type {marker.DataType} key {marker.DataKey} at {marker.MapMarker.X},{marker.MapMarker.Y} \"{marker.MapMarker.Subtext}\"");
+            Services.Log.Information($"[markers] map icon {marker.MapMarker.IconId}/{marker.MapMarker.SecondaryIconId} type {marker.DataType} key {marker.DataKey} at {marker.MapMarker.X},{marker.MapMarker.Y} \"{GameText.Read(marker.MapMarker.Subtext.Value)}\"");
         }
         foreach (var obj in ObjectiveObjects()) {
             var raw = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)obj.Address;
@@ -172,13 +240,13 @@ internal static unsafe class ObjectiveReader {
         if (!marker.ShouldRender && kind != ObjectiveKind.NewQuest)
             return;
 
-        var label = Text(in marker.Label);
+        var label = GameText.Read(in marker.Label);
         foreach (ref readonly var data in marker.MarkerData.AsSpan()) {
             if (data.IconId == 0 || data.TerritoryTypeId == 0)
                 continue;
 
             var name = label;
-            if (Text(data.TooltipString) is { Length: > 0 } tooltip)
+            if (Name(in data, current: true) is { Length: > 0 } tooltip)
                 name = tooltip;
 
             result.Add(new ObjectiveInfo(
@@ -192,22 +260,4 @@ internal static unsafe class ObjectiveReader {
                 data.RecommendedLevel != 0 ? data.RecommendedLevel : marker.RecommendedLevel));
         }
     }
-
-    /// <summary>Plain text of a game string, without colour or link codes.</summary>
-    // Anything longer is not a marker name; treat it as junk rather than read it.
-    private const int MaxTextLength = 512;
-
-    /// <summary>
-    /// Plain text of a game string, or "" if it is missing. Some markers (seen in PvP) have a
-    /// string whose length is set but whose text pointer is null, so check before reading.
-    /// </summary>
-    private static string Text(Utf8String* text) => text == null ? "" : Text(in *text);
-
-    private static string Text(in Utf8String text)
-        => !text.StringPtr.HasValue || text.StringLength <= 0 || text.StringLength > MaxTextLength
-            ? ""
-            : Text(text.AsSpan());
-
-    private static string Text(System.ReadOnlySpan<byte> bytes)
-        => bytes.Length == 0 ? "" : SeString.Parse(bytes).TextValue;
 }
