@@ -35,9 +35,6 @@ internal sealed class StateSampler : IDisposable {
     private static readonly TimeSpan FriendsInterval = TimeSpan.FromSeconds(3);
     private TimeSpan nextFriends;
     private List<FriendInfo>? lastFriends;
-    private static readonly TimeSpan MarkerLogInterval = TimeSpan.FromSeconds(10);
-    private TimeSpan nextMarkerLog;
-    private int lastMarkerSignature;
 
     public StateSampler(PipeServer pipe) {
         this.pipe = pipe;
@@ -78,17 +75,6 @@ internal sealed class StateSampler : IDisposable {
             }
         }
 
-        // In PvP matches, log the game map's markers whenever they change, to learn how each
-        // mode shows its objectives. Read-only; the Wolves' Den has nothing to learn from.
-        if (now >= nextMarkerLog && Services.ClientState.IsPvPExcludingDen) {
-            nextMarkerLog = now + MarkerLogInterval;
-            var signature = ObjectiveReader.MapMarkerSignature();
-            if (signature != lastMarkerSignature) {
-                lastMarkerSignature = signature;
-                ObjectiveReader.LogMapMarkers();
-            }
-        }
-
         if (now >= nextSample) {
             nextSample = now + Interval;
             nextPlayerSample = now + PlayerInterval;
@@ -108,11 +94,13 @@ internal sealed class StateSampler : IDisposable {
             return new StateMessage(null, [], [], [], [], null, null, []);
 
         var objects = new List<ObjectInfo>();
+        var deepDungeon = DeepDungeonReader.Read();
+        var inDeepDungeon = deepDungeon != null;
         foreach (var obj in Services.ObjectTable) {
             if (obj.Address == player.Address)
                 continue;
 
-            var category = Classify(obj);
+            var category = Classify(obj, inDeepDungeon);
             if (category == null)
                 continue;
 
@@ -155,7 +143,7 @@ internal sealed class StateSampler : IDisposable {
         }
 
         return new StateMessage(new PlayerInfo(ToVec3(player.Position), player.Rotation), objects, fates, party, ObjectiveReader.Read(criticalEngagements),
-            MapExtrasReader.ReadFlag(), treasure, criticalEngagements, GateReader.Read());
+            MapExtrasReader.ReadFlag(), treasure, criticalEngagements, GateReader.Read(), deepDungeon);
     }
 
     /// <summary>Names of Island Sanctuary gathering nodes (trees, rocks, crops…), any capitalisation.</summary>
@@ -167,7 +155,18 @@ internal sealed class StateSampler : IDisposable {
         => obj.ObjectKind == ObjectKind.ReactionEventObject && IslandNodeNames.Contains(obj.Name.TextValue);
 
     /// <summary>Returns null for objects the map never shows (pets, mounts, minions, invisible helpers).</summary>
-    private static ObjectCategory? Classify(IGameObject obj) {
+    private static ObjectCategory? Classify(IGameObject obj, bool inDeepDungeon) {
+        // Deep dungeons: traps and the Accursed Hoard can't be targeted, so they're sent only once
+        // the game draws them (revealed by a pomander, or set off). Hidden ones are never sent.
+        if (inDeepDungeon && obj.ObjectKind == ObjectKind.EventObj) {
+            LogDeepDungeonObject(obj);
+            if (!obj.IsTargetable)
+                // Anything else untargetable is scenery or spent, such as an opened coffer.
+                return IsDrawn(obj) && (DeepDungeonObjects.IsTrap(obj.BaseId) || DeepDungeonObjects.IsHoard(obj.BaseId)
+                                        || DeepDungeonObjects.IsCairnName(obj.Name.TextValue))
+                    ? ObjectCategory.EventObject : null;
+        }
+
         // Island Sanctuary gathering nodes: "reaction" objects that all share one id, told apart
         // only by name. Untargetable ones have been gathered and not respawned yet; they're sent
         // too, marked Spent, so the map can show them faded.
@@ -210,6 +209,19 @@ internal sealed class StateSampler : IDisposable {
             default:
                 return null;
         }
+    }
+
+    /// <summary>Whether the game is drawing the object (a hidden trap isn't drawn until it's revealed).</summary>
+    private static unsafe bool IsDrawn(IGameObject obj)
+        => ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)obj.Address)->RenderFlags == 0;
+
+    private static readonly HashSet<(uint, bool, bool)> loggedDeepDungeonObjects = [];
+
+    /// <summary>Logs each deep dungeon object kind once (id, name, targetable, drawn), to check the map's names.</summary>
+    private static void LogDeepDungeonObject(IGameObject obj) {
+        var drawn = IsDrawn(obj);
+        if (loggedDeepDungeonObjects.Add((obj.BaseId, obj.IsTargetable, drawn)))
+            Services.Log.Info($"[deep dungeon] object {obj.BaseId} \"{obj.Name.TextValue}\" targetable={obj.IsTargetable} drawn={drawn}");
     }
 
     /// <summary>The icon drawn over the object's head (quest markers and similar). Read-only.</summary>

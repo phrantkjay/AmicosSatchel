@@ -14,6 +14,8 @@ A Dalamud plugin for Final Fantasy XIV that bundles small quality-of-life featur
 3. Type `/xlplugins`, search for **Amico's Satchel** and install it.
 4. Type `/satchel` and switch on the features you want.
 
+The buttons beside the search box show the features as cards, a compact list, tiles or a sidebar. The ⚙ button has the satchel's theme, its layout and what it turns into when you minimise it.
+
 For the live map: switch on **Amico's Second Sight**, open its settings and click **Download Second Sight**. The map downloads from this repository's releases, is checked before use, and keeps itself up to date.
 
 ## Features
@@ -34,7 +36,9 @@ A shuffle rearranges your seals at random, and the remaining seals then land at 
 A live map of your zone to keep on a second screen. The module feeds the Amico's Second Sight desktop app: turn it on in `/satchel`, then start the app (the module's settings have an **Open Second Sight** button once the map has connected once).
 
 - Sends your zone, position and facing, nearby players, NPCs, monsters and objects, party members, FATEs, Critical Engagements (Occult Crescent and Bozja), quest and event markers, the map flag and your deciphered treasure map
-- Read-only: it only reads game state and never sends input to the game
+- In a deep dungeon, sends your floor, the cairns' progress, your pomanders, the rooms you've revealed, coffers, and traps once they're revealed (hidden traps are never sent)
+- Can open the map for you when the game starts
+- Only reads game state, except for what you ask of it from the map: setting your map flag, and teleporting (off until you allow it)
 - Talks to the app over a local named pipe; nothing leaves your PC
 - `/secondsight` prints your zone, position and whether the map is connected
 
@@ -113,6 +117,16 @@ Chat alerts (each can be turned off in the module's settings, with an optional s
 The lottery runs on one nine-day schedule for every world (five days of entries, four of results), so the plugin works it out without asking the game. If maintenance ever shifts it, set the real time from the in-game Timers window, or use PaissaDB's time when it disagrees.
 
 The game data is read-only: owned estates, whether you're inside one, and what a vacant plot's placard says when you open it. Everything is saved on your PC. PaissaDB is only contacted when you press **Check PaissaDB**, or every so often if you turn that on, and only for the worlds you entered on.
+
+### StackAssist (beta)
+
+Opens whole stacks of Venture Coffers, Materiel Containers, Triple Triad card packs and other reward containers, and keeps track of what they gave you. Right-click a stack in your inventory to start, or type `/stackassist`.
+
+- Uses one item at a time and waits for the game to confirm each one. It only starts when you tell it to, and pauses in combat, when your bags are full or when the game asks you something
+- A queue for several item types, with pause, skip and stop
+- A loot summary for each run, history, and drop statistics from your own openings
+
+It needs the standalone StackAssist plugin turned off; only one can run at a time. Third-party tools are against the game's terms of service, and features that use items for you carry more risk than ones that only show information, so use it at your own risk.
 
 ## License
 

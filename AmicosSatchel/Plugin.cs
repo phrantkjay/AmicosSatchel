@@ -22,6 +22,14 @@ public sealed class Plugin : IDalamudPlugin {
         satchelWindow = new SatchelWindow(modules, configuration);
         windowSystem.AddWindow(satchelWindow);
 
+        // The satchel's own settings: the gear beside Theme.
+        var settingsWindow = new ModuleSettingsWindow("Amico's Satchel settings", "SatchelSettings", configuration, satchelWindow.DrawSatchelSettings);
+        windowSystem.AddWindow(settingsWindow);
+        satchelWindow.OpenSettings = () => {
+            settingsWindow.IsOpen = true;
+            settingsWindow.BringToFront();
+        };
+
         pluginInterface.UiBuilder.Draw += windowSystem.Draw;
         pluginInterface.UiBuilder.OpenMainUi += ToggleSatchel;
         pluginInterface.UiBuilder.OpenConfigUi += ToggleSatchel;
@@ -43,5 +51,5 @@ public sealed class Plugin : IDalamudPlugin {
         windowSystem.RemoveAllWindows();
     }
 
-    private void ToggleSatchel() => satchelWindow.Toggle();
+    private void ToggleSatchel() => satchelWindow.ToggleOrRestore();
 }

@@ -14,6 +14,7 @@ public static class SatchelStyle {
     /// Pushes the theme's colours and shapes. Dispose the result (in the window's PostDraw) to undo it.
     /// </summary>
     public static IDisposable Push(SatchelTheme t) {
+        if (t.UsesDalamudStyle) return Nothing.Instance;
         const float hover = 0.08f;
 
         var colors = ImRaii.PushColor(ImGuiCol.WindowBg, t.WindowBg)
@@ -69,6 +70,7 @@ public static class SatchelStyle {
     /// window's Draw and dispose at its end, so the title bar keeps Dalamud's normal layout.
     /// </summary>
     public static IDisposable PushContent(SatchelTheme t) {
+        if (t.UsesDalamudStyle) return Nothing.Instance;
         var scale = ImGuiHelpers.GlobalScale;
         return ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, t.ControlRounding * scale)
             .Push(ImGuiStyleVar.FrameBorderSize, 1f)
@@ -88,6 +90,12 @@ public static class SatchelStyle {
         drawList.AddRectFilled(position, position + size, ImGui.GetColorU32(background), size.Y / 2);
         drawList.AddText(position + padding, ImGui.GetColorU32(foreground), text);
         ImGui.Dummy(size);
+    }
+
+    /// <summary>Returned when the Dalamud theme leaves the style alone.</summary>
+    private sealed class Nothing : IDisposable {
+        public static readonly Nothing Instance = new();
+        public void Dispose() { }
     }
 
     private sealed class Scope(IDisposable first, IDisposable second) : IDisposable {

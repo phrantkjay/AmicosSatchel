@@ -6,6 +6,7 @@ using AmicosSatchel.Modules.FcCommandCenter.Windows;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Utility;
+using AmicosSatchel.Windows;
 using Dalamud.Interface.Windowing;
 
 namespace AmicosSatchel.Modules.FcCommandCenter;
@@ -72,7 +73,25 @@ public sealed class FcCommandCenterModule : Module {
 
     public override string Category => "Free Company";
     public override string ImageFile => "fc-command-center.png";
-    public override bool HasSettings => true;
+    // The card has Open and settings buttons; the settings have a window of their own.
+    public override bool HasActions => true;
+    public override bool HasSettingsWindow => true;
+
+    private ModuleSettingsWindow? settingsWindow;
+
+    public override void OpenSettingsWindow() {
+        if (settingsWindow is null) return;
+        settingsWindow.IsOpen = true;
+        settingsWindow.BringToFront();
+    }
+
+    public override void DrawActions() {
+        if (ImGui.Button("Open FC Command Center")) window?.Open(null);
+        ImGui.SameLine();
+        if (ImGui.Button("FC Command Center settings")) OpenSettingsWindow();
+        ImGui.SameLine();
+        ImGui.TextDisabled($"or type {Command}");
+    }
 
     public override void Enable(ModuleContext context) {
         configuration = context.Configuration;
@@ -88,6 +107,8 @@ public sealed class FcCommandCenterModule : Module {
         webhookDraft = settings.DiscordWebhook;
         window = new CommandCenterWindow(store, watcher, catalog, configuration, discord);
         windows.AddWindow(window);
+        settingsWindow = new ModuleSettingsWindow("FC Command Center settings", "FcCommandCenterSettings", configuration, DrawSettingsWindow);
+        windows.AddWindow(settingsWindow);
 
         Services.Commands.AddHandler(Command, new CommandInfo(OnCommand) {
             HelpMessage = "Open the FC Command Center. Add a tab name to jump to it, such as \"/fcc tasks\".",
@@ -97,6 +118,8 @@ public sealed class FcCommandCenterModule : Module {
     public override void Disable() {
         Services.Commands.RemoveHandler(Command);
         if (window is not null) windows?.RemoveWindow(window);
+        if (settingsWindow is not null) windows?.RemoveWindow(settingsWindow);
+        settingsWindow = null;
         watcher?.Dispose();
         discord?.Dispose();
         if (store is not null) {
@@ -112,14 +135,11 @@ public sealed class FcCommandCenterModule : Module {
         configuration = null;
     }
 
-    public override void DrawSettings() {
+    /// <summary>The settings window's contents.</summary>
+    private void DrawSettingsWindow() {
         if (configuration is null) return;
         var settings = configuration.FcCommandCenter;
         var scale = ImGuiHelpers.GlobalScale;
-
-        if (ImGui.Button("Open FC Command Center")) window?.Open(null);
-        ImGui.SameLine();
-        ImGui.TextDisabled($"or type {Command}");
 
         var officer = settings.OfficerTools;
         if (ImGui.Checkbox("Officer tools", ref officer)) {

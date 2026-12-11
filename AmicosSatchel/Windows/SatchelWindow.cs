@@ -17,7 +17,7 @@ namespace AmicosSatchel.Windows;
 /// <summary>
 /// Main window: lists every module with a switch, its description and its settings, in the chosen theme.
 /// </summary>
-public sealed class SatchelWindow : Window, IDisposable {
+public sealed partial class SatchelWindow : Window, IDisposable {
     private const string Title = "Amico's Satchel";
     private const string Subtitle = "Small features you can switch on and off";
     private const string KofiUrl = "https://ko-fi.com/phrantkjay";
@@ -33,6 +33,9 @@ public sealed class SatchelWindow : Window, IDisposable {
     private readonly string imagesFolder;
     private readonly string iconPath;
 
+    private readonly bool isDev;
+    private static readonly Vector4 DevOrange = new(1f, 0.6f, 0.2f, 1f);
+
     private string search = string.Empty;
     private SatchelTheme theme = SatchelTheme.CrystalBoard;
     private IDisposable? pushedStyle;
@@ -41,6 +44,11 @@ public sealed class SatchelWindow : Window, IDisposable {
         : base($"{Title}##Main") {
         this.modules = modules;
         this.configuration = configuration;
+
+        // A dev build (loaded from a dev plugin folder) says so in the title bar, so it can't be
+        // mistaken for the installed release. The ##Main id keeps the window's saved place and size.
+        isDev = Services.PluginInterface.IsDev;
+        if (isDev) WindowName = $"{Title} (Dev)##Main";
 
         // The game's own serif font, for the title.
         titleFont = Services.PluginInterface.UiBuilder.FontAtlas.NewGameFontHandle(new GameFontStyle(GameFontFamilyAndSize.Jupiter20));
@@ -58,6 +66,8 @@ public sealed class SatchelWindow : Window, IDisposable {
             ShowTooltip = () => ImGui.SetTooltip("Support Amico's Satchel on Ko-fi"),
         });
 
+        SetUpMinimize();
+
         Size = new Vector2(520, 460);
         SizeCondition = ImGuiCond.FirstUseEver;
         SizeConstraints = new WindowSizeConstraints {
@@ -71,37 +81,63 @@ public sealed class SatchelWindow : Window, IDisposable {
         labelFont.Dispose();
     }
 
+    /// <summary>Opens the satchel's own settings window (set by the plugin).</summary>
+    public Action? OpenSettings { get; set; }
+
+    private IDisposable? framelessStyle;
+
     public override void PreDraw() {
         theme = SatchelTheme.For(configuration.Theme);
+        PrepareMinimize();
         pushedStyle = SatchelStyle.Push(theme);
+        framelessStyle = PushFramelessStyle();
     }
 
     public override void PostDraw() {
+        framelessStyle?.Dispose();
+        framelessStyle = null;
         pushedStyle?.Dispose();
         pushedStyle = null;
     }
 
     public override void Draw() {
+        // Minimised, or mid-animation: the pill or bubble is drawn instead of the contents.
+        if (DrawMinimized(out var contentAlpha)) return;
+        using var fade = ImRaii.PushStyle(ImGuiStyleVar.Alpha, contentAlpha, contentAlpha < 1f);
         using var content = SatchelStyle.PushContent(theme);
         var scale = ImGuiHelpers.GlobalScale;
 
         DrawHeader(scale);
         DrawRule(scale);
 
-        // Search box, with the border colour taken from the theme.
+        // Search box, with the border colour taken from the theme, and the view buttons beside it.
         using (ImRaii.PushColor(ImGuiCol.Border, theme.InputBorder)) {
-            ImGui.SetNextItemWidth(-1);
+            ImGui.SetNextItemWidth(-ViewButtonsWidth(scale) - ImGui.GetStyle().ItemSpacing.X);
             ImGui.InputTextWithHint("##Search", "Search features", ref search, 64);
+        }
+        ImGui.SameLine();
+        DrawViewButtons(scale);
+
+        var shown = modules.Modules.Where(Matches).ToList();
+        if (configuration.View == SatchelView.Sidebar) {
+            DrawSidebar(shown, scale);
+            return;
         }
 
         if (ImGui.BeginChild("##Modules", new Vector2(-1, -1), false)) {
-            var shown = 0;
-            foreach (var module in modules.Modules.Where(Matches)) {
-                DrawModuleCard(module, scale);
-                shown++;
+            switch (configuration.View) {
+                case SatchelView.Compact:
+                    DrawCompact(shown, scale);
+                    break;
+                case SatchelView.Tiles:
+                    DrawTiles(shown, scale);
+                    break;
+                default:
+                    foreach (var module in shown) DrawModuleCard(module, scale);
+                    break;
             }
 
-            if (shown == 0) ImGui.TextDisabled("No features match your search.");
+            if (shown.Count == 0) ImGui.TextDisabled("No features match your search.");
             else ImGui.TextDisabled("More features coming soon.");
         }
         ImGui.EndChild();
@@ -114,6 +150,14 @@ public sealed class SatchelWindow : Window, IDisposable {
         ImGui.SameLine();
         ImGui.BeginGroup();
         using (titleFont.Push()) ImGui.TextColored(theme.Heading, Title);
+        if (isDev) {
+            // An orange DEV tag beside the name, with the version it was built as.
+            ImGui.SameLine(0, 8 * scale);
+            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 4 * scale);
+            SatchelStyle.Chip("DEV", DevOrange with { W = 0.2f }, DevOrange);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip($"Dev build {Services.PluginInterface.Manifest.AssemblyVersion}, loaded from your dev plugin folder.");
+        }
         ImGui.TextDisabled(Subtitle);
         ImGui.EndGroup();
 
@@ -129,7 +173,15 @@ public sealed class SatchelWindow : Window, IDisposable {
         DrawChip(count, scale);
         using (labelFont.Push()) ImGui.TextDisabled("Theme");
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() - 6 * scale);
-        DrawThemePicker(pickerWidth, scale);
+        // The theme picker, with the satchel's settings button beside it.
+        var settingsSize = ImGui.GetFontSize() + 6 * scale; // as tall as the theme picker (3px padding)
+        DrawThemePicker(pickerWidth - settingsSize - 4 * scale, scale);
+        ImGui.SameLine(0, 4 * scale);
+        using (ImRaii.PushColor(ImGuiCol.Border, theme.InputBorder)) {
+            if (ImGui.Button("##SatchelSettings", new Vector2(settingsSize))) OpenSettings?.Invoke();
+        }
+        DrawCenteredIcon(FontAwesomeIcon.Cog, ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Amico's Satchel settings");
         ImGui.EndGroup();
     }
 
@@ -197,6 +249,8 @@ public sealed class SatchelWindow : Window, IDisposable {
             ImGui.TextColored(theme.Error, $"Couldn't start: {error} See /xllog for details.");
         }
 
+        if (module.HasActions && modules.IsRunning(module)) module.DrawActions();
+
         if (module.HasSettings && modules.IsRunning(module)) {
             using var accent = ImRaii.PushColor(ImGuiCol.Text, theme.AccentText);
             if (ImGui.TreeNode("Settings")) {
@@ -260,8 +314,8 @@ public sealed class SatchelWindow : Window, IDisposable {
         if (!ImGui.BeginCombo("##Theme", theme.Name)) return;
 
         foreach (var option in SatchelTheme.All) {
-            if (ImGui.Selectable(option.Name, option.Id == configuration.Theme)) {
-                configuration.Theme = option.Id;
+            if (ImGui.Selectable(SatchelTheme.NameOf(option), option == configuration.Theme)) {
+                configuration.Theme = option;
                 configuration.Save();
             }
         }

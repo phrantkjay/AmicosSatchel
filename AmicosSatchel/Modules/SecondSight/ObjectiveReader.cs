@@ -1,9 +1,11 @@
 using System.Linq;
 using System.Collections.Generic;
 using Dalamud.Game.Text.SeStringHandling;
+using FFXIVClientStructs.FFXIV.Client.Game.Event;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.System.String;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using FFXIVClientStructs.STD;
 using XIVMap.Shared;
 using GameMap = FFXIVClientStructs.FFXIV.Client.Game.UI.Map;
 
@@ -60,7 +62,13 @@ internal static unsafe class ObjectiveReader {
         foreach (var ce in criticalEngagements)
             fates.Add(new System.Numerics.Vector3(ce.Position.X, ce.Position.Y, ce.Position.Z));
 
-        foreach (ref readonly var data in agent->EventMarkers.AsSpan()) {
+        // The map agent's own list is refreshed only while the map window is open. In PvP, where
+        // objectives change hands all the time, ask the game to build a fresh one instead.
+        var markers = agent->EventMarkers.AsSpan();
+        if (Services.ClientState.IsPvPExcludingDen && ReadFreshEventMarkers() is { Length: > 0 } fresh)
+            markers = fresh;
+
+        foreach (ref readonly var data in markers) {
             if (data.IconId == 0 || data.TerritoryTypeId == 0 || IsFate(data.Position, fates))
                 continue;
             var name = Text(data.TooltipString);
@@ -76,34 +84,40 @@ internal static unsafe class ObjectiveReader {
         }
     }
 
+    // Filled by the game, which owns and grows its storage; kept and reused so it's never freed here.
+    private static StdVector<MapMarkerData>* freshMarkers;
+    private static bool freshMarkersFailed;
+
+    /// <summary>
+    /// The event markers as they are right now, built by the same game function the map window
+    /// uses. Empty if it can't be called. The result is only valid until the next call.
+    /// </summary>
+    private static System.Span<MapMarkerData> ReadFreshEventMarkers() {
+        if (freshMarkersFailed)
+            return [];
+        try {
+            var framework = EventFramework.Instance();
+            if (framework == null)
+                return [];
+            if (freshMarkers == null)
+                freshMarkers = (StdVector<MapMarkerData>*)System.Runtime.InteropServices.NativeMemory.AllocZeroed((nuint)sizeof(StdVector<MapMarkerData>));
+            freshMarkers->Last = freshMarkers->First; // empty it, keeping its storage
+            framework->GetEventMapMarkers((ushort)Services.ClientState.TerritoryType, freshMarkers);
+
+            return freshMarkers->AsSpan();
+        } catch (System.Exception ex) {
+            freshMarkersFailed = true;
+            Services.Log.Warning(ex, "Could not ask the game for fresh event markers; using the map window's list");
+            return [];
+        }
+    }
+
     private static bool IsFate(System.Numerics.Vector3 position, List<System.Numerics.Vector3> fates) {
         foreach (var fate in fates) {
             if (System.Numerics.Vector3.Distance(position, fate) < FateMatchDistance)
                 return true;
         }
         return false;
-    }
-
-    /// <summary>A number that changes when the game map's markers, or the objective-like objects nearby, change.</summary>
-    public static int MapMarkerSignature() {
-        var agent = AgentMap.Instance();
-        if (agent == null)
-            return 0;
-
-        var hash = new System.HashCode();
-        foreach (ref readonly var data in agent->EventMarkers.AsSpan())
-            hash.Add((data.IconId, data.Position.X, data.Position.Z, data.Radius));
-        // Every minimap entry with an icon: in Frontline the count field has read as 0 while icons showed.
-        foreach (ref readonly var marker in agent->MiniMapMarkers)
-            if (marker.MapMarker.IconId != 0)
-                hash.Add((marker.MapMarker.IconId, marker.MapMarker.SecondaryIconId, marker.MapMarker.X, marker.MapMarker.Y));
-        for (var i = 0; i < agent->MapMarkerCount && i < agent->MapMarkers.Length; i++)
-            hash.Add((agent->MapMarkers[i].MapMarker.IconId, agent->MapMarkers[i].MapMarker.X, agent->MapMarkers[i].MapMarker.Y));
-        foreach (var obj in ObjectiveObjects()) {
-            var raw = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)obj.Address;
-            hash.Add((obj.BaseId, (int)obj.Position.X, (int)obj.Position.Z, obj.IsTargetable, raw->NamePlateIconId));
-        }
-        return hash.ToHashCode();
     }
 
     /// <summary>

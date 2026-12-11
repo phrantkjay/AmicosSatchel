@@ -25,6 +25,20 @@ public sealed class Configuration : IPluginConfiguration {
     public SatchelThemeId Theme { get; set; } = SatchelThemeId.CrystalBoard;
 
     /// <summary>
+    /// How the features are laid out in the satchel window.
+    /// </summary>
+    public SatchelView View { get; set; } = SatchelView.Cards;
+
+    /// <summary>What the satchel window turns into when it's minimised.</summary>
+    public SatchelMinimizeStyle MinimizeStyle { get; set; } = SatchelMinimizeStyle.Pill;
+
+    /// <summary>Play the minimise and open animations; off, the window switches straight away.</summary>
+    public bool AnimateWindow { get; set; } = true;
+
+    /// <summary>Where the player dragged the minimised pill or bubble (top-left, in screen pixels); null for its default spot.</summary>
+    public System.Numerics.Vector2? MinimizedPosition { get; set; }
+
+    /// <summary>
     /// Where the Amico's Second Sight desktop map is, for the module's "Open Second Sight" button.
     /// Learned automatically the first time the map connects; null until then.
     /// </summary>
@@ -53,6 +67,9 @@ public sealed class Configuration : IPluginConfiguration {
 
     /// <summary>Download new versions of the map in the background and put them in when the map is closed.</summary>
     public bool SecondSightAutoUpdate { get; set; } = true;
+
+    /// <summary>Open the map when the game starts (or when the module is turned on), if it isn't open already.</summary>
+    public bool SecondSightOpenAtLaunch { get; set; }
 
     /// <summary>The same, from when the map was called XIV Map. Moved to SecondSightAppPath on load.</summary>
     public string? XivMapAppPath { get; set; }

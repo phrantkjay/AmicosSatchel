@@ -6,6 +6,7 @@ using AmicosSatchel.Modules.HousingCompanion.Windows;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Utility;
+using AmicosSatchel.Windows;
 using Dalamud.Interface.Windowing;
 
 namespace AmicosSatchel.Modules.HousingCompanion;
@@ -79,7 +80,25 @@ public sealed class HousingCompanionModule : Module {
 
     public override string Category => "Housing";
     public override string ImageFile => "housing-companion.png";
-    public override bool HasSettings => true;
+    // The card has Open and settings buttons; the settings have a window of their own.
+    public override bool HasActions => true;
+    public override bool HasSettingsWindow => true;
+
+    private ModuleSettingsWindow? settingsWindow;
+
+    public override void OpenSettingsWindow() {
+        if (settingsWindow is null) return;
+        settingsWindow.IsOpen = true;
+        settingsWindow.BringToFront();
+    }
+
+    public override void DrawActions() {
+        if (ImGui.Button("Open Housing Companion")) window?.Open(null);
+        ImGui.SameLine();
+        if (ImGui.Button("Housing Companion settings")) OpenSettingsWindow();
+        ImGui.SameLine();
+        ImGui.TextDisabled($"or type {Command}");
+    }
 
     public override void Enable(ModuleContext context) {
         configuration = context.Configuration;
@@ -91,6 +110,8 @@ public sealed class HousingCompanionModule : Module {
         watcher = new Watcher(store, paissa, settings);
         window = new CompanionWindow(store, watcher, paissa, configuration);
         windows.AddWindow(window);
+        settingsWindow = new ModuleSettingsWindow("Housing Companion settings", "HousingCompanionSettings", configuration, DrawSettingsWindow);
+        windows.AddWindow(settingsWindow);
 
         Services.Commands.AddHandler(Command, new CommandInfo(OnCommand) {
             HelpMessage = "Open the Housing Companion. Add a tab name to jump to it, such as \"/housing lottery\".",
@@ -100,6 +121,8 @@ public sealed class HousingCompanionModule : Module {
     public override void Disable() {
         Services.Commands.RemoveHandler(Command);
         if (window is not null) windows?.RemoveWindow(window);
+        if (settingsWindow is not null) windows?.RemoveWindow(settingsWindow);
+        settingsWindow = null;
         watcher?.Dispose();
         paissa?.Dispose();
         store?.Dispose();
@@ -112,15 +135,13 @@ public sealed class HousingCompanionModule : Module {
         configuration = null;
     }
 
-    public override void DrawSettings() {
+    /// <summary>The settings window's contents.</summary>
+    private void DrawSettingsWindow() {
         if (configuration is null) return;
         var s = configuration.HousingCompanion;
         var scale = ImGuiHelpers.GlobalScale;
         var changed = false;
 
-        if (ImGui.Button("Open Housing Companion")) window?.Open(null);
-        ImGui.SameLine();
-        ImGui.TextDisabled($"or type {Command}");
 
         var summary = s.LoginSummary;
         if (ImGui.Checkbox("Sum up what needs doing when I log in", ref summary)) {

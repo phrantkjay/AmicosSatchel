@@ -49,4 +49,16 @@ public abstract class Module {
 
     /// <summary>Draws the module's settings. Only called while the module is running.</summary>
     public virtual void DrawSettings() { }
+
+    /// <summary>Whether the module has buttons shown right on its card, outside the Settings drop-down.</summary>
+    public virtual bool HasActions => false;
+
+    /// <summary>Draws the module's card buttons, such as "Open". Only called while the module is running.</summary>
+    public virtual void DrawActions() { }
+
+    /// <summary>Whether the module's settings live in a window of its own, which the compact list's gear opens straight away.</summary>
+    public virtual bool HasSettingsWindow => false;
+
+    /// <summary>Opens the module's own settings window. Only called while the module is running.</summary>
+    public virtual void OpenSettingsWindow() { }
 }

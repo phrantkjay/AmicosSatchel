@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using AmicosSatchel.Modules.HousingCompanion.Data;
 using Dalamud.Hooking;
 using Lumina.Excel.Sheets;
@@ -38,9 +39,10 @@ public enum PlacardPhase : byte {
 /// <see cref="Available"/> is false and the plugin carries on without placard readings.
 /// </remarks>
 public sealed unsafe class PlacardReader : IDisposable {
-    // A movups pair inside the function; the function itself starts 0xA8 bytes before it.
+    // A movups pair inside the function, where it copies the sale details. Where the function starts
+    // comes from the game's own function table, since that distance shifts between patches.
     private const string Signature = "41 0F 10 06 0F 11 43 48 41 0F 10 4E 10 0F 11 4B 58";
-    private const int StartOffset = 0xA8;
+    private const int MaxStartOffset = 0x400; // further back than this and it's some other function
 
     private const byte UnownedHouse = 1;
 
@@ -58,9 +60,8 @@ public sealed unsafe class PlacardReader : IDisposable {
                 return;
             }
 
-            var start = match - StartOffset;
-            // Functions start on a 16-byte boundary; anything else means the layout moved.
-            if (start % 16 != 0) {
+            var start = FunctionStart(match);
+            if (start == 0) {
                 Error = "The placard changed in this game version.";
                 Services.Log.Warning($"{Watcher.Tag} Placard function start doesn't look right; placards won't fill in entries.");
                 return;
@@ -68,6 +69,7 @@ public sealed unsafe class PlacardReader : IDisposable {
 
             hook = Services.GameInterop.HookFromAddress<PlacardDelegate>(start, OnPlacard);
             hook.Enable();
+            Services.Log.Information($"{Watcher.Tag} Reading placards (function starts 0x{match - start:X} before its signature).");
         } catch (Exception e) {
             Error = "The placard couldn't be read.";
             Services.Log.Error(e, $"{Watcher.Tag} Couldn't hook the placard.");
@@ -75,6 +77,18 @@ public sealed unsafe class PlacardReader : IDisposable {
             hook = null;
         }
     }
+
+    /// <summary>The start of the function an address is in, or 0 if it doesn't look like the placard's.</summary>
+    private static nint FunctionStart(nint address) {
+        var entry = RtlLookupFunctionEntry((ulong)address, out var imageBase, 0);
+        if (entry == null) return 0;
+        var start = (nint)(imageBase + *entry); // the entry's first field is the start, relative to the image
+        // The first bytes can't be checked: a hook (PaissaHouse's, or this one before a reload) replaces them.
+        return start <= address && address - start <= MaxStartOffset && start % 16 == 0 ? start : 0;
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern uint* RtlLookupFunctionEntry(ulong controlPc, out ulong imageBase, nint historyTable);
 
     /// <summary>Whether placards are being read.</summary>
     public bool Available => hook is not null;

@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Colors;
+using Dalamud.Interface.Utility;
 
 namespace AmicosSatchel.Windows;
 
@@ -9,6 +12,9 @@ namespace AmicosSatchel.Windows;
 public enum SatchelThemeId {
     CrystalBoard,
     WaxAndParchment,
+
+    /// <summary>Dalamud's own style, the same as the plugin installer and settings.</summary>
+    Dalamud,
 }
 
 /// <summary>
@@ -54,6 +60,9 @@ public sealed record SatchelTheme {
 
     public required float WindowRounding { get; init; }
     public required float ControlRounding { get; init; }
+
+    /// <summary>Leaves ImGui's style as Dalamud set it, instead of pushing these colours and shapes.</summary>
+    public bool UsesDalamudStyle { get; init; }
 
     /// <summary>Deep navy, gold frame and crystal blue, matching the plugin icon.</summary>
     public static SatchelTheme CrystalBoard { get; } = new() {
@@ -113,9 +122,62 @@ public sealed record SatchelTheme {
         ControlRounding = 6f,
     };
 
-    public static IReadOnlyList<SatchelTheme> All { get; } = [CrystalBoard, WaxAndParchment];
+    /// <summary>
+    /// Dalamud's current style, read fresh each time, so it follows whatever style the player picked
+    /// in Dalamud's settings. The satchel's own drawings (cards, switches, chips) take its colours.
+    /// </summary>
+    public static SatchelTheme Dalamud {
+        get {
+            var style = ImGui.GetStyle();
+            var scale = ImGuiHelpers.GlobalScale;
+            Vector4 C(ImGuiCol col) => style.Colors[(int)col];
+            var text = C(ImGuiCol.Text);
+            var windowBg = C(ImGuiCol.WindowBg) with { W = 1f };
 
-    public static SatchelTheme For(SatchelThemeId id) => id == SatchelThemeId.WaxAndParchment ? WaxAndParchment : CrystalBoard;
+            return new() {
+                Id = SatchelThemeId.Dalamud,
+                Name = "Dalamud",
+                UsesDalamudStyle = true,
+                WindowBg = C(ImGuiCol.WindowBg),
+                TitleBg = C(ImGuiCol.TitleBg),
+                TitleBgActive = C(ImGuiCol.TitleBgActive),
+                Border = C(ImGuiCol.Border),
+                Text = text,
+                Muted = C(ImGuiCol.TextDisabled),
+                Heading = text,
+                Card = Mix(windowBg, text, 0.05f),
+                CardBorder = C(ImGuiCol.Border),
+                Input = C(ImGuiCol.FrameBg),
+                InputBorder = C(ImGuiCol.Border),
+                Accent = ImGuiColors.HealerGreen,
+                AccentText = ImGuiColors.ParsedBlue,
+                ChipBg = C(ImGuiCol.Button),
+                ChipText = text,
+                ToggleOff = Mix(windowBg, text, 0.12f),
+                KnobOff = C(ImGuiCol.TextDisabled),
+                KnobOn = new Vector4(1, 1, 1, 1),
+                Error = ImGuiColors.DalamudRed,
+                Rule = C(ImGuiCol.Separator),
+                RuleFades = false,
+                WindowRounding = style.WindowRounding / scale,
+                ControlRounding = style.FrameRounding / scale,
+            };
+        }
+    }
+
+    public static IReadOnlyList<SatchelThemeId> All { get; } = [SatchelThemeId.CrystalBoard, SatchelThemeId.WaxAndParchment, SatchelThemeId.Dalamud];
+
+    public static string NameOf(SatchelThemeId id) => id switch {
+        SatchelThemeId.WaxAndParchment => WaxAndParchment.Name,
+        SatchelThemeId.Dalamud => "Dalamud",
+        _ => CrystalBoard.Name,
+    };
+
+    public static SatchelTheme For(SatchelThemeId id) => id switch {
+        SatchelThemeId.WaxAndParchment => WaxAndParchment,
+        SatchelThemeId.Dalamud => Dalamud,
+        _ => CrystalBoard,
+    };
 
     /// <summary>Blends two colours; amount 0 gives <paramref name="from"/>, 1 gives <paramref name="to"/>.</summary>
     public static Vector4 Mix(Vector4 from, Vector4 to, float amount) => Vector4.Lerp(from, to, amount);

@@ -1,6 +1,6 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>1.0.2.0</Version>
+    <Version>1.0.3.0</Version>
     <Authors>Phrantk Amico</Authors>
     <PackageLicenseExpression>PolyForm-Strict-1.0.0</PackageLicenseExpression>
     <Nullable>enable</Nullable>
@@ -11,6 +11,17 @@
     <!-- The Amico's Second Sight module talks to its desktop map using the message definitions shared
          with it, so both always agree. Needs the "XIV Map Project" folder next to this one. -->
     <ProjectReference Include="..\..\XIV Map Project\XIVMap.Shared\XIVMap.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The StackAssist module compiles StackAssist's own source (everything except its standalone
+         Plugin.cs) and references its game-independent core. Needs the "Stack Assist" folder next
+         to this one. Only one copy of StackAssist can run at a time: the module refuses to start
+         while the standalone StackAssist plugin is running, and the other way round. -->
+    <ProjectReference Include="..\..\Stack Assist\StackAssist.Core\StackAssist.Core.csproj" />
+    <Compile Include="..\..\Stack Assist\StackAssist\**\*.cs"
+             Exclude="..\..\Stack Assist\StackAssist\Plugin.cs;..\..\Stack Assist\StackAssist\obj\**;..\..\Stack Assist\StackAssist\bin\**"
+             Link="Modules\StackAssist\Source\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

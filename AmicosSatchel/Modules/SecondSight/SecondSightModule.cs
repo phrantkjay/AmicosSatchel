@@ -5,6 +5,8 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
+using Dalamud.Interface.Windowing;
+using AmicosSatchel.Windows;
 using Lumina.Excel.Sheets;
 using XIVMap.Shared;
 
@@ -40,14 +42,30 @@ public sealed class SecondSightModule : Module {
 
     public override string Category => "Map";
     public override string ImageFile => "second-sight.png";
-    public override bool HasSettings => true;
+    // The card has the status and Open button; the settings have a window of their own.
+    public override bool HasActions => true;
+    public override bool HasSettingsWindow => true;
+
+    private ModuleSettingsWindow? settingsWindow;
+    private WindowSystem? windows;
+
+    public override void OpenSettingsWindow() {
+        if (settingsWindow is null) return;
+        settingsWindow.IsOpen = true;
+        settingsWindow.BringToFront();
+    }
 
     public override void Enable(ModuleContext context) {
         configuration = context.Configuration;
+        windows = context.Windows;
+        settingsWindow = new ModuleSettingsWindow("Second Sight settings", "SecondSightSettings", configuration, DrawSettingsWindow);
+        windows.AddWindow(settingsWindow);
         CarryOverOldAppPath(configuration);
         pathInput = configuration.SecondSightAppPath ?? "";
 
         installer = new AppInstaller(Services.PluginInterface.ConfigDirectory.FullName);
+        // A few seconds' grace, so a map that's already open has time to connect before we check.
+        autoOpenAt = DateTime.UtcNow + TimeSpan.FromSeconds(6);
         Services.Framework.Update += OnUpdate;
         pipe = new PipeServer(Services.Log, Services.PluginInterface.Manifest.AssemblyVersion.ToString());
         sampler = new StateSampler(pipe);
@@ -63,6 +81,9 @@ public sealed class SecondSightModule : Module {
     }
 
     public override void Disable() {
+        if (settingsWindow is not null) windows?.RemoveWindow(settingsWindow);
+        settingsWindow = null;
+        windows = null;
         Services.Framework.Update -= OnUpdate;
         Services.Commands.RemoveHandler(OldCommand);
         Services.Commands.RemoveHandler(Command);
@@ -82,6 +103,7 @@ public sealed class SecondSightModule : Module {
     }
 
     private DateTime nextInstallerTick;
+    private DateTime? autoOpenAt; // once per start of the module, for "Open the map when the game starts"
 
     /// <summary>Every few seconds: keep the downloaded map up to date (see AppInstaller.Tick).</summary>
     private void OnUpdate(Dalamud.Plugin.Services.IFramework framework) {
@@ -89,9 +111,41 @@ public sealed class SecondSightModule : Module {
         nextInstallerTick = DateTime.UtcNow + TimeSpan.FromSeconds(5);
         // Only the downloaded copy is managed; your own copy is left alone.
         if (configuration.SecondSightAppPath is null) installer.Tick(configuration.SecondSightAutoUpdate);
+
+        if (autoOpenAt is { } at && DateTime.UtcNow >= at) {
+            autoOpenAt = null;
+            if (configuration.SecondSightOpenAtLaunch) OpenAtLaunch(installer, configuration);
+        }
     }
 
-    public override void DrawSettings() {
+    /// <summary>
+    /// Opens the map unless it's already open: connected, or running but not connected yet (such as
+    /// at the title screen, or left open from before). Skipped while the map isn't downloaded.
+    /// </summary>
+    private void OpenAtLaunch(AppInstaller installer, Configuration configuration) {
+        if (pipe?.IsConnected == true || AnyMapRunning()) return;
+
+        if (configuration.SecondSightAppPath is { } own) {
+            if (File.Exists(own)) OpenApp(own);
+            return;
+        }
+        if (installer.State is AppInstaller.InstallState.Installed or AppInstaller.InstallState.UpdateAvailable) {
+            installer.TryApplyStaged();
+            Services.Log.Information("Opening the Second Sight map at launch.");
+            OpenApp(installer.ExePath);
+        }
+    }
+
+    private static bool AnyMapRunning() {
+        try {
+            return Process.GetProcessesByName(Path.GetFileNameWithoutExtension(AppFileName)).Length > 0;
+        } catch (Exception) {
+            return false;
+        }
+    }
+
+    /// <summary>On the card: whether the map is open, the Open (or Download) button and the settings button.</summary>
+    public override void DrawActions() {
         var connected = pipe?.IsConnected == true;
         var scale = ImGuiHelpers.GlobalScale;
 
@@ -100,9 +154,42 @@ public sealed class SecondSightModule : Module {
 
         // Your own copy, when set, wins over the downloaded one.
         var ownCopy = configuration?.SecondSightAppPath is { } own && File.Exists(own) ? own : null;
-        if (ownCopy is not null) DrawOpenButton(ownCopy, connected);
-        else if (installer is not null) {
-            DrawInstaller(installer, connected, scale);
+        if (ownCopy is not null) {
+            DrawOpenButton(ownCopy, connected);
+            ImGui.SameLine();
+            DrawSettingsButton();
+        } else if (installer is not null) {
+            DrawInstaller(installer, connected, scale, DrawSettingsButton);
+        } else {
+            DrawSettingsButton();
+        }
+    }
+
+    private void DrawSettingsButton() {
+        if (ImGui.Button("Second Sight settings")) OpenSettingsWindow();
+    }
+
+    /// <summary>The settings window: updates, your own copy, in-game help and travel.</summary>
+    private void DrawSettingsWindow() {
+        var connected = pipe?.IsConnected == true;
+        var scale = ImGuiHelpers.GlobalScale;
+
+        if (connected) ImGui.Text("Connected to the Second Sight map.");
+        else ImGui.TextDisabled("The Second Sight map isn't open.");
+
+        ImGui.Spacing();
+        ImGui.TextDisabled("Map app:");
+        if (configuration is not null) {
+            var atLaunch = configuration.SecondSightOpenAtLaunch;
+            if (ImGui.Checkbox("Open the map when the game starts", ref atLaunch)) {
+                configuration.SecondSightOpenAtLaunch = atLaunch;
+                configuration.Save();
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Opens Second Sight when the game starts, as long as this module is turned on. Nothing happens if the map is already open.");
+        }
+        var ownCopy = configuration?.SecondSightAppPath is { } own && File.Exists(own) ? own : null;
+        if (ownCopy is null && installer is not null) {
             if (configuration is not null) {
                 var auto = configuration.SecondSightAutoUpdate;
                 if (ImGui.Checkbox("Update the map automatically", ref auto)) {
@@ -114,7 +201,6 @@ public sealed class SecondSightModule : Module {
             }
         }
 
-        ImGui.Spacing();
         ImGui.TextDisabled($"Use your own copy instead (optional, path to {AppFileName}):");
         ImGui.SetNextItemWidth(PathBoxWidth * scale);
         ImGui.InputTextWithHint("##SecondSightPath", "Leave empty to use the downloaded map", ref pathInput, 512);
@@ -183,7 +269,8 @@ public sealed class SecondSightModule : Module {
         ImGui.TextDisabled($"Type {Command} in chat to see your position and whether the map is connected.");
     }
 
-    private static void DrawInstaller(AppInstaller installer, bool connected, float scale) {
+    /// <summary>The Download, Update or Open button for the downloaded map, with <paramref name="settingsButton"/> beside it.</summary>
+    private static void DrawInstaller(AppInstaller installer, bool connected, float scale, System.Action settingsButton) {
         var sizeText = installer.TotalBytes > 0 ? $" ({installer.TotalBytes / 1_000_000.0:0} MB)" : "";
 
         switch (installer.State) {
@@ -191,12 +278,16 @@ public sealed class SecondSightModule : Module {
                 using (ImRaii.Disabled()) ImGui.Button("Download Second Sight");
                 if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                     ImGui.SetTooltip("The map app hasn't been published for download yet.");
+                ImGui.SameLine();
+                settingsButton();
                 break;
 
             case AppInstaller.InstallState.NotInstalled:
                 if (ImGui.Button($"Download Second Sight{sizeText}")) installer.StartDownload();
                 if (ImGui.IsItemHovered())
                     ImGui.SetTooltip("Downloads the map app from GitHub and checks it before use. Nothing else needs installing.");
+                ImGui.SameLine();
+                settingsButton();
                 break;
 
             case AppInstaller.InstallState.Downloading:
@@ -204,16 +295,21 @@ public sealed class SecondSightModule : Module {
                     $"Downloading… {installer.Progress * 100:0}%");
                 ImGui.SameLine();
                 if (ImGui.Button("Cancel")) installer.CancelDownload();
+                ImGui.SameLine();
+                settingsButton();
                 break;
 
             case AppInstaller.InstallState.UpdateRequired:
                 // The installed map can't talk to this satchel any more.
                 if (installer.UpdateStaged) {
                     ImGui.TextWrapped("A required map update is downloaded. Close the map and it goes in straight away.");
+                    settingsButton();
                 } else {
                     if (ImGui.Button($"Update Second Sight{sizeText}")) installer.StartDownload();
                     if (ImGui.IsItemHovered())
                         ImGui.SetTooltip("This version of the satchel needs a newer map. Your settings and pins are kept.");
+                    ImGui.SameLine();
+                    settingsButton();
                 }
                 break;
 
@@ -221,6 +317,7 @@ public sealed class SecondSightModule : Module {
                 // Still works with this satchel: keep using it, update whenever.
                 DrawOpenButton(installer, connected);
                 ImGui.SameLine();
+                settingsButton();
                 if (installer.UpdateStaged) {
                     ImGui.TextDisabled("Update downloaded: it goes in next time the map is closed.");
                 } else if (ImGui.SmallButton($"Update available{sizeText}")) {
@@ -230,6 +327,8 @@ public sealed class SecondSightModule : Module {
 
             case AppInstaller.InstallState.Installed:
                 DrawOpenButton(installer, connected);
+                ImGui.SameLine();
+                settingsButton();
                 break;
         }
 

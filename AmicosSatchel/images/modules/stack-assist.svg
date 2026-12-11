@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- StackAssist concept D: Item Slot x99. -->
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="46%" r="50%">
+      <stop offset="0" stop-color="#8fd8ff" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#8fd8ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0d68f"/>
+      <stop offset="1" stop-color="#c9a24a"/>
+    </linearGradient>
+    <linearGradient id="crystal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fd8ff"/>
+      <stop offset="1" stop-color="#4fb4f0"/>
+    </linearGradient>
+    <linearGradient id="wax" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9343f"/>
+      <stop offset="1" stop-color="#8a1a24"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#8fd8ff" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#8fd8ff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="104" fill="#0e1636"/>
+  <rect x="22" y="22" width="468" height="468" rx="86" fill="none" stroke="#c9a24a" stroke-width="8"/>
+  <rect x="40" y="40" width="432" height="432" rx="70" fill="none" stroke="#c9a24a" stroke-width="2" opacity=".7"/>
+  <!-- The slot is drawn around 244; this moves it to the frame's centre (256). -->
+  <g transform="translate(12 12)">
+  <circle cx="244" cy="244" r="180" fill="url(#glow)"/>
+  <rect x="96" y="96" width="296" height="296" rx="40" fill="#16204a" stroke="url(#gold)" stroke-width="12"/>
+  <rect x="112" y="112" width="264" height="264" rx="30" fill="none" stroke="#2c3870" stroke-width="4"/>
+  <path d="M146 231.0 L146 196.35 Q146 168 244.0 168 Q342 168 342 196.35 L342 231.0 Z" fill="url(#wax)" stroke="url(#gold)" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M189.12 231.0 L189.12 180.6 Q199.9 170 210.68 180.6 L210.68 231.0 Z" fill="url(#gold)" opacity=".9"/>
+  <path d="M277.32 231.0 L277.32 180.6 Q288.09999999999997 170 298.88 180.6 L298.88 231.0 Z" fill="url(#gold)" opacity=".9"/>
+  <rect x="146" y="231.0" width="196" height="87.0" rx="7.84" fill="url(#wax)" stroke="url(#gold)" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="189.12" y="231.0" width="21.56" height="87.0" fill="url(#gold)" opacity=".9"/>
+  <rect x="277.32" y="231.0" width="21.56" height="87.0" fill="url(#gold)" opacity=".9"/>
+  <rect x="146" y="231.0" width="196" height="13.92" fill="#000" opacity=".22"/>
+  <rect x="228.32" y="220.024" width="31.36" height="36.064" rx="5.6448" fill="#16204a" stroke="url(#gold)" stroke-width="6"/>
+  <circle cx="244.0" cy="238.84" r="5.0176" fill="#f0d68f"/>
+  <text x="372" y="372" text-anchor="end" font-family="Segoe UI, Arial, sans-serif" font-weight="900" font-size="76" fill="#f4f6ff" stroke="#0a1029" stroke-width="12.16" paint-order="stroke">99</text>
+  <g transform="translate(318 196) rotate(-18)"><path d="M0 0 L0 112 L28 86 L48 132 L66 124 L46 80 L84 78 Z" fill="#f4f6ff" stroke="#0a1029" stroke-width="8" stroke-linejoin="round"/></g>
+  </g>
+</svg>
