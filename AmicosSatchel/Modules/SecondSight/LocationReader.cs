@@ -1,5 +1,6 @@
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
+using FFXIVClientStructs.FFXIV.Client.UI;
 using MapSheet = Lumina.Excel.Sheets.Map;
 using XIVMap.Shared;
 
@@ -11,7 +12,16 @@ internal static class LocationReader {
 
     public static ZoneMessage Read() {
         var territoryId = Services.ClientState.TerritoryType;
-        return new(territoryId, CurrentMapId(territoryId), Services.ClientState.Instance, ReadHousing());
+        return new(territoryId, CurrentMapId(territoryId), Services.ClientState.Instance, ReadHousing(), Lobby());
+    }
+
+    /// <summary>With no character logged in: character select if its list is up, otherwise the title screen.</summary>
+    private static unsafe LobbyScreen Lobby() {
+        if (Services.ClientState.IsLoggedIn)
+            return LobbyScreen.None;
+        var manager = RaptureAtkUnitManager.Instance();
+        var list = manager != null ? manager->GetAddonByName("_CharaSelectListMenu") : null;
+        return list != null && list->IsVisible ? LobbyScreen.CharacterSelect : LobbyScreen.Title;
     }
 
     /// <summary>

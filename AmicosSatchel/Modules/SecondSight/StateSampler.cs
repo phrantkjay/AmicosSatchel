@@ -96,6 +96,7 @@ internal sealed class StateSampler : IDisposable {
         var objects = new List<ObjectInfo>();
         var deepDungeon = DeepDungeonReader.Read();
         var inDeepDungeon = deepDungeon != null;
+        var inPvP = Services.ClientState.IsPvPExcludingDen;
         foreach (var obj in Services.ObjectTable) {
             if (obj.Address == player.Address)
                 continue;
@@ -115,7 +116,9 @@ internal sealed class StateSampler : IDisposable {
                 obj.Rotation,
                 ReadNamePlateIcon(obj),
                 HealthPercent(obj),
-                Spent: !obj.IsTargetable && IsIslandNode(obj)));
+                Spent: !obj.IsTargetable && IsIslandNode(obj),
+                ClassJob: obj is ICharacter { ObjectKind: ObjectKind.Pc } pc ? (ushort)pc.ClassJob.RowId : (ushort)0,
+                Team: inPvP ? TeamOf(obj) : PvpTeam.None));
         }
 
         var fates = new List<FateInfo>();
@@ -143,7 +146,8 @@ internal sealed class StateSampler : IDisposable {
         }
 
         return new StateMessage(new PlayerInfo(ToVec3(player.Position), player.Rotation), objects, fates, party, ObjectiveReader.Read(criticalEngagements),
-            MapExtrasReader.ReadFlag(), treasure, criticalEngagements, GateReader.Read(), deepDungeon);
+            MapExtrasReader.ReadFlag(), treasure, criticalEngagements, GateReader.Read(), deepDungeon,
+            inPvP ? CrystalProgressReader.Read() : null);
     }
 
     /// <summary>Names of Island Sanctuary gathering nodes (trees, rocks, crops…), any capitalisation.</summary>
@@ -174,6 +178,10 @@ internal sealed class StateSampler : IDisposable {
             return ObjectCategory.EventObject;
 
         switch (obj.ObjectKind) {
+            // Nameless copies of players (the Crystalline Conflict intro shows them) stand at 0,0,0.
+            case ObjectKind.Pc when obj.Name.TextValue.Length == 0:
+                return null;
+
             case ObjectKind.Pc when obj is ICharacter pc:
                 if ((pc.StatusFlags & (StatusFlags.PartyMember | StatusFlags.AllianceMember)) != 0)
                     return ObjectCategory.PartyMember;
@@ -210,6 +218,15 @@ internal sealed class StateSampler : IDisposable {
                 return null;
         }
     }
+
+    /// <summary>
+    /// A player's side in PvP: your party or alliance, or else the other team. (The game only
+    /// flags the other team as hostile once the match has started.)
+    /// </summary>
+    private static PvpTeam TeamOf(IGameObject obj)
+        => obj is not ICharacter { ObjectKind: ObjectKind.Pc } pc ? PvpTeam.None
+            : (pc.StatusFlags & (StatusFlags.PartyMember | StatusFlags.AllianceMember)) != 0 ? PvpTeam.Ally
+            : PvpTeam.Enemy;
 
     /// <summary>Whether the game is drawing the object (a hidden trap isn't drawn until it's revealed).</summary>
     private static unsafe bool IsDrawn(IGameObject obj)

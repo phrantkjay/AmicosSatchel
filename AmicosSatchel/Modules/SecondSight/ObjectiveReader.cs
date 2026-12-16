@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Collections.Generic;
 using Dalamud.Game.ClientState.Conditions;
+using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Event;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.System.String;
@@ -236,8 +237,36 @@ internal static unsafe class ObjectiveReader {
                         && o.Name.TextValue.Length > 0)
             .Take(80);
 
+    // Quests seen in progress, and new-quest markers seen not yet taken, this session.
+    private static readonly HashSet<uint> seenAccepted = [];
+    private static readonly HashSet<uint> seenUntaken = [];
+
+    /// <summary>
+    /// The game rebuilds its quest marker lists only when its map window opens, so a quest just
+    /// finished (or abandoned) keeps its marker, and a quest just taken keeps its "new quest"
+    /// marker, until then. Drops those, judging by the quest's state now. Only a quest seen in the
+    /// other state earlier is dropped, so a marker whose id isn't a quest is never hidden.
+    /// </summary>
+    private static bool IsStale(ObjectiveKind kind, uint questId) {
+        var quests = QuestManager.Instance();
+        if (questId == 0 || quests == null || kind is not (ObjectiveKind.Quest or ObjectiveKind.NewQuest))
+            return false;
+        var accepted = quests->IsQuestAccepted(questId);
+        var taken = accepted || QuestManager.IsQuestComplete(questId);
+        if (kind == ObjectiveKind.Quest) {
+            if (accepted)
+                seenAccepted.Add(questId);
+            return !accepted && seenAccepted.Contains(questId);
+        }
+        if (!taken)
+            seenUntaken.Add(questId);
+        return taken && seenUntaken.Contains(questId);
+    }
+
     private static void Add(List<ObjectiveInfo> result, ObjectiveKind kind, in MarkerInfo marker) {
         if (!marker.ShouldRender && kind != ObjectiveKind.NewQuest)
+            return;
+        if (IsStale(kind, marker.ObjectiveId))
             return;
 
         var label = GameText.Read(in marker.Label);

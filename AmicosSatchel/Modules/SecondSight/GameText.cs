@@ -37,9 +37,10 @@ internal static unsafe class GameText {
     public static string Read(byte* text) => Copy(text, MaxLength) is { } bytes ? Parse(bytes) : "";
 
     // Some markers (seen in PvP) have a length but a null text pointer. Utf8String.AsSpan() takes
-    // its length from bufUsed (which counts the terminator), not stringLength: check both.
+    // its length from bufUsed (which counts the terminator), not stringLength, which the game's
+    // UI text leaves at 0; stringLength only rules out junk.
     private static string Read(byte* text, long bufUsed, long stringLength)
-        => stringLength is <= 0 or > MaxLength || bufUsed is <= 1 or > MaxLength + 1
+        => stringLength is < 0 or > MaxLength || bufUsed is <= 1 or > MaxLength + 1
             ? ""
             : Copy(text, (int)bufUsed - 1) is { } bytes ? Parse(bytes) : "";
 
