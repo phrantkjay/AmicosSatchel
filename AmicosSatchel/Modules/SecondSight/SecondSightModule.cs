@@ -30,6 +30,7 @@ public sealed class SecondSightModule : Module {
     private VistaGuide? vistaGuide;
     private Teleporter? teleporter;
     private TreasureNotifier? treasureNotifier;
+    private PartyMapLinkWatcher? mapLinkWatcher;
     private string pathInput = "";
 
     // Saved on/off state is keyed by this, so it keeps the id from when the module was "XIV Map".
@@ -72,6 +73,7 @@ public sealed class SecondSightModule : Module {
         vistaGuide = new VistaGuide(configuration);
         teleporter = new Teleporter(configuration, pipe);
         treasureNotifier = new TreasureNotifier(configuration);
+        mapLinkWatcher = new PartyMapLinkWatcher(pipe);
 
         Services.Commands.AddHandler(Command, new CommandInfo(OnCommand) {
             HelpMessage = "Print your zone, position and whether the Second Sight map is connected. " +
@@ -87,6 +89,8 @@ public sealed class SecondSightModule : Module {
         Services.Framework.Update -= OnUpdate;
         Services.Commands.RemoveHandler(OldCommand);
         Services.Commands.RemoveHandler(Command);
+        mapLinkWatcher?.Dispose();
+        mapLinkWatcher = null;
         treasureNotifier?.Dispose();
         teleporter?.Dispose();
         vistaGuide?.Dispose();

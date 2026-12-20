@@ -164,11 +164,24 @@ internal sealed unsafe class Teleporter : IDisposable {
 
         // Put <flag> in the chat box, as if typed, so sharing is just Enter. Never sends anything.
         if (configuration.SecondSightFlagToChat) {
+            // The map's whole line, e.g. "/p Next map: #3 (Amico's) - <flag>", typed as text: the game
+            // turns a typed <flag> into the link when it's sent, and it stays where the line puts it.
+            if (request.ChatText is { Length: > 0 } text && InsertChatText(text))
+                return (true, $"Map flag set at {request.Where}. Your message is in the chat box: press Enter to send it.");
             var chat = FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentChatLog.Instance();
             if (chat != null && chat->InsertTextCommandParam(FlagTextParam, false))
                 return (true, $"Map flag set at {request.Where}. <flag> is in your chat box: pick the channel and press Enter to share it.");
         }
         return (true, $"Map flag set at {request.Where}. Type <flag> in chat to share it.");
+    }
+
+    /// <summary>Types text into the game's chat box (without sending it). False if the chat box isn't there.</summary>
+    private static unsafe bool InsertChatText(string text) {
+        var manager = FFXIVClientStructs.FFXIV.Client.UI.RaptureAtkUnitManager.Instance();
+        var addon = manager != null ? (FFXIVClientStructs.FFXIV.Client.UI.AddonChatLog*)manager->GetAddonByName("ChatLog") : null;
+        if (addon == null || addon->TextInput == null) return false;
+        addon->TextInput->InsertText(text, false);
+        return true;
     }
 
     /// <summary>Removes the game's map flag.</summary>

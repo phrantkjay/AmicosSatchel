@@ -31,6 +31,7 @@ internal sealed class PipeServer : IDisposable {
     private ProgressMessage? latestProgress;
     private TravelInfoMessage? latestTravel;
     private FriendsMessage? latestFriends;
+    private PartyMapLinksMessage? latestMapLinks;
     private volatile bool connected;
 
     public PipeServer(IPluginLog log, string pluginVersion) {
@@ -70,6 +71,12 @@ internal sealed class PipeServer : IDisposable {
     /// <summary>The online friends; kept so every new connection gets them. Never blocks.</summary>
     public void PublishFriends(FriendsMessage friends) {
         Volatile.Write(ref latestFriends, friends);
+        Signal();
+    }
+
+    /// <summary>Map links posted in party chat; kept so every new connection gets them. Never blocks.</summary>
+    public void PublishMapLinks(PartyMapLinksMessage links) {
+        Volatile.Write(ref latestMapLinks, links);
         Signal();
     }
 
@@ -114,6 +121,7 @@ internal sealed class PipeServer : IDisposable {
                 ProgressMessage? sentProgress = null;
                 TravelInfoMessage? sentTravel = null;
                 FriendsMessage? sentFriends = null;
+                PartyMapLinksMessage? sentMapLinks = null;
                 while (pipe.IsConnected) {
                     await signal.WaitAsync(connection.Token);
 
@@ -133,6 +141,12 @@ internal sealed class PipeServer : IDisposable {
                     if (friends != null && friends != sentFriends) {
                         await Framing.WriteAsync(pipe, friends, ct);
                         sentFriends = friends;
+                    }
+
+                    var mapLinks = Volatile.Read(ref latestMapLinks);
+                    if (mapLinks != null && mapLinks != sentMapLinks) {
+                        await Framing.WriteAsync(pipe, mapLinks, ct);
+                        sentMapLinks = mapLinks;
                     }
 
                     while (outgoing.TryDequeue(out var message))

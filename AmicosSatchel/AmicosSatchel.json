@@ -20,5 +20,6 @@
     "inventory",
     "deep dungeon"
   ],
-  "RepoUrl": "https://github.com/phrantkjay/AmicosSatchel"
+  "RepoUrl": "https://github.com/phrantkjay/AmicosSatchel",
+  "IconUrl": "https://raw.githubusercontent.com/phrantkjay/AmicosSatchel/main/AmicosSatchel/images/icon.png"
 }
