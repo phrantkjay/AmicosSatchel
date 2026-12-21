@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in Amico's Second Sight or Amico's Satchel isn't working.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! If you came here from the map's **Send a bug report** button,
+        most of this is already filled in. Check it over, then press **Submit**.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I make it happen?
+      description: Optional. The steps that lead to the problem.
+      placeholder: |
+        1. Open the map
+        2. Teleport to Limsa
+        3. ...
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Filled in by the map. Without the button, use Settings → Backup & help → Copy diagnostics and paste it here.
+      render: text
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: Optional. Logs can show zones and party names, so check them before sending.
+      render: text
