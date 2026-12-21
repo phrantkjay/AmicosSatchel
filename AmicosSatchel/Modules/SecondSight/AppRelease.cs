@@ -8,13 +8,13 @@ internal static class AppRelease {
     /// <summary>GitHub account that hosts the release. Empty until the app is first published.</summary>
     public const string Owner = "phrantkjay";
     public const string Repository = "AmicosSatchel";
-    public const string Tag = "second-sight-v1.0.5";
+    public const string Tag = "second-sight-v1.0.6";
     public const string FileName = "AmicosSecondSight.exe";
 
     /// <summary>SHA-256 of the exe, as lowercase hex. A download that doesn't match is thrown away.</summary>
-    public const string Sha256 = "287f433946d0a9343717530064c7c09c244ac9e23cf5565e47308309874e7c62";
+    public const string Sha256 = "6f1ff8cc5733cb517bfd57db33d4b6af1b93f2b57e6000e1ad38011f9555e49f";
 
-    public const long SizeBytes = 79312471;
+    public const long SizeBytes = 79315495;
 
     /// <summary>The message format (XIVMap.Shared Protocol.Version) this build of the map speaks.</summary>
     public const int ProtocolVersion = 20;
